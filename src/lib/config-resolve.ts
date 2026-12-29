@@ -322,6 +322,7 @@ export function resolveConfig(raw: unknown, vault: string, env: Record<string, s
     activitypub: c.activitypub,
     neighbours: Object.fromEntries(Object.entries(c.neighbours).map(([k, v]) => [k, v.replace(/\/+$/, "")])),
     askAi: [...new Set(c.askAi)],
+    ai: c.ai,
     outdated: c.outdated,
     stats: c.stats,
     offline: c.offline,

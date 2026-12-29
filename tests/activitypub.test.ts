@@ -76,7 +76,11 @@ describe("built gardens on the fediverse", () => {
   }
 
   test("static: WebFinger, actor and outbox are written, and pages carry microformats", () => {
-    const read = build("static", "activitypub:\n  username: notes\n")
+    const read = build("static", "activitypub:\n  username: notes\nai: { train: false }\n")
+    // Refusing training reserves text and data mining in the file of the TDMRep protocol, and on each page.
+    expect(JSON.parse(read(".well-known/tdmrep.json"))).toEqual([{ location: "/", "tdm-reservation": 1 }])
+    expect(read("Roses/index.html")).toContain('<meta name="tdm-reservation" content="1">')
+    expect(read("robots.txt")).toContain("User-agent: GPTBot\n")
     expect(JSON.parse(read(".well-known/webfinger")).subject).toBe("acct:notes@garden.example")
     expect(JSON.parse(read("activitypub/actor.json")).preferredUsername).toBe("notes")
     const box = JSON.parse(read("activitypub/outbox.json"))

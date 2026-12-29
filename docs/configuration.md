@@ -412,6 +412,7 @@ neighbours: {}                # other datme gardens by name: [[name:Note]] links
 oembed: true                  # other sites can embed a card of each public note (needs site.url)
 llms: true                    # /llms.txt, /llms-full.txt and a .md copy of every public note (without comments)
 askAi: [chatgpt, claude]      # assistants a note's Markdown menu opens it in (needs site.url); [] for none
+# ai: { train: false }        # what AI may do with the garden: train, search, agents; see Privacy
 stats: { hide: [] }           # garden health left off /stats: density, structure, freshness, hubs, topics
 outdated: { after: 2 }        # say so on notes not updated for this many years (off by default)
 offline: true                 # installable app; pages a reader opened stay readable offline

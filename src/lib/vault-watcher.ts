@@ -6,6 +6,7 @@ import { CONFIG_FILES, reloadSite, site } from "../site.config"
 import { redirectsFile } from "./routes"
 import { headersFile, inlineScriptHashes } from "./headers"
 import { ACTOR_PATH, OUTBOX_PATH, actor, outbox, webfinger } from "./activitypub"
+import { TDMREP } from "./ai-policy"
 import { listed, byRecent, isIgnored } from "./vault"
 import { renderNote } from "./markdown"
 import { keepRequestUrl } from "./dev-look"
@@ -63,14 +64,16 @@ export default function vaultWatcher(): AstroIntegration {
           const lines = redirectsFile()
           if (lines) fs.writeFileSync(new URL("_redirects", dir), lines)
         }
+        const write = (p: string, data: object) => {
+          const file = path.join(out, p)
+          fs.mkdirSync(path.dirname(file), { recursive: true })
+          fs.writeFileSync(file, JSON.stringify(data))
+        }
+        // Read at the root of the host only, which a site under a path does not own; its pages still carry the meta tag.
+        if (site.ai.train === false && site.base === "/") write(".well-known/tdmrep.json", TDMREP)
         const ap = site.activitypub
         if (ap && ap !== "bridgy" && site.url) {
           // The static parts of an actor: found from Mastodon, read, not followed.
-          const write = (p: string, data: object) => {
-            const file = path.join(out, p)
-            fs.mkdirSync(path.dirname(file), { recursive: true })
-            fs.writeFileSync(file, JSON.stringify(data))
-          }
           const notes = byRecent(
             listed(site.defaultLang).filter((n) => !n.isHome && !n.protected && n.created),
             "created",

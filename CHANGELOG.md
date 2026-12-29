@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ai` in `datme.yaml` says what AI may do with the garden: `train` models on it, index it for AI `search`, and let assistants (`agents`) open its pages. `robots.txt` disallows the known crawlers of each use refused and carries the shared `__usage_ai-training` preference and `Content-Signal`; `train: false` also reserves text and data mining rights with TDMRep, and `agents: false` hides the links that open a note in an assistant. `datme check --privacy` prints the policy. Without `ai` nothing changes. These are requests that crawlers choose to follow, as the privacy docs explain.
+
 ### Changed
 
 - The growth and density curves of the stats page start when the garden really began: when its first 5% of notes take up more than a quarter of the time, as a few notes dated years before the rest do, the curves start the month before the garden passes them. The totals still count every note.

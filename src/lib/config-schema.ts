@@ -431,6 +431,18 @@ export const makeSchema = (styles: readonly [StyleName, ...StyleName[]]) =>
       llms: z.boolean().default(true),
       /** Chat assistants a note's markdown menu offers to open it in; needs llms and site.url. */
       askAi: z.array(z.enum(["chatgpt", "claude"])).default(["chatgpt", "claude"]),
+      /** What AI may do with the garden, told to crawlers in robots.txt and by TDMRep; a use left out is left unsaid. */
+      ai: z
+        .object({
+          /** Train AI models on the garden. */
+          train: z.boolean().optional(),
+          /** Index it for AI search and answer engines. */
+          search: z.boolean().optional(),
+          /** Let assistants fetch a page a person asks about; false also hides the askAi links. */
+          agents: z.boolean().optional(),
+        })
+        .strict()
+        .default({}),
       /**
        * Write a _headers file (Netlify, Cloudflare Pages) with safe defaults and caching; `false` skips
        * it. `csp: true` adds a Content-Security-Policy built from the features in use.

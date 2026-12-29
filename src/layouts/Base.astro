@@ -178,6 +178,7 @@ const packBand = drawSlot("footer-band", look, lang, { author: site.author, year
     <title>{fullTitle}</title>
     {description && <meta name="description" content={description} />}
     {(noindex || site.noindex) && <meta name="robots" content="noindex" />}
+    {site.ai.train === false && <meta name="tdm-reservation" content="1" />}
     <link rel="canonical" href={canonical} />
     <link rel="icon" href={withBase("/favicon.svg")} type="image/svg+xml" />
     <link rel="preconnect" href={MONO_FONT_ORIGIN} crossorigin />

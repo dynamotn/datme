@@ -23,6 +23,7 @@ import { publishedSources } from "./doctor"
 import { inGit, passwordProblems } from "./passwords"
 import { formatBytes } from "./client-data"
 import type { Place } from "./positions"
+import type { AiPolicy } from "./ai-policy"
 import type { Node } from "unist"
 import type { Code, InlineCode } from "mdast"
 import fs from "node:fs"
@@ -375,6 +376,8 @@ export interface PrivacyReport {
   propertiesListed: boolean
   privateLinks: PrivateLinkUse[]
   hosts: Host[]
+  /** What `ai` in datme.yaml asks of AI crawlers; a use it does not name is absent. */
+  ai: AiPolicy
 }
 
 /** The public face of a protected note, for `datme check --privacy`. */
@@ -433,6 +436,7 @@ export function privacyReport(): PrivacyReport {
     propertiesListed: site.properties.show !== undefined,
     privateLinks: [...vault.privateLinks].sort((a, b) => a.file.localeCompare(b.file) || a.target.localeCompare(b.target)),
     hosts: outsideHosts(site, MONO_FONT_CSS, embedded, hasMap),
+    ai: site.ai,
   }
 }
 
@@ -487,6 +491,15 @@ export function formatPrivacy(r: PrivacyReport): string {
   section(
     "Outside hosts",
     r.hosts.map((h) => `${h.host}  ${h.why}`),
+  )
+  const answer = (v: boolean | undefined) => (v === undefined ? "not said" : v ? "allowed" : "refused")
+  out.push(
+    "",
+    "What AI is asked",
+    `  training models: ${answer(r.ai.train)}`,
+    `  AI search and answers: ${answer(r.ai.search)}`,
+    `  assistants fetching a page: ${answer(r.ai.agents)}`,
+    "  Crawlers choose whether to follow it; only a password keeps a published note from them.",
   )
   return out.join("\n").replace(/^\n/, "")
 }

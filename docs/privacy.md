@@ -69,6 +69,7 @@ read it through before the first deploy:
 - the frontmatter keys shown in properties blocks, and the notes showing each
 - the links to private notes, with the words each leaves on the page
 - the outside hosts the site loads from, and why
+- what AI crawlers are asked (see [AI crawlers](#ai-crawlers))
 
 `--json` prints the same as JSON.
 
@@ -78,6 +79,39 @@ read it through before the first deploy:
 and tag pages, lists, related notes, the backlinks of the notes it links to,
 the site's search, Dataview and Bases results, and the markdown copies. People
 who have the link can still read it.
+
+## AI crawlers
+
+`ai` in `datme.yaml` says what AI may do with the garden. Each key takes
+`true` or `false`; one you leave out is left unsaid, and without `ai` nothing
+is added to the site.
+
+```yaml
+ai:
+  train: false    # train models on it
+  search: true    # index it for AI search and answers
+  agents: true    # let an assistant open a page a person asks it about
+```
+
+| Where it is said | For which keys |
+| --- | --- |
+| `robots.txt`: the known crawlers of each use you refuse are disallowed | all |
+| `robots.txt`: the shared `__usage_ai-training` preference, an [IETF draft](https://datatracker.ietf.org/doc/draft-kelley-aipref-training-preference-signal/) that Anthropic follows, and that Microsoft and Google plan to from 2027 | `train` |
+| `robots.txt`: `Content-Signal` with `ai-train`, and `ai-input` when `search` and `agents` have the same answer, as it covers both | all |
+| `/.well-known/tdmrep.json` and a `tdm-reservation` tag on each page, reserving text and data mining rights ([TDMRep](https://www.w3.org/community/tdmrep/)) | `train: false` |
+| No "open in ChatGPT or Claude" links in a note's Markdown menu | `agents: false` |
+
+These are requests, not locks. A crawler can ignore them, a new one may not be
+on the list, and OpenAI and Perplexity say that a fetch a person asked for may
+not follow `robots.txt`. Ordinary search engines are not affected: refusing
+`search` does not take a page out of Google's or Bing's AI answers, which use
+their usual index. Refusing `train` does keep Gemini from citing your pages, as
+`Google-Extended` covers both. What was collected before stays collected. To keep a note
+from AI, give it a password or do not publish it.
+
+Crawlers read `robots.txt` and `/.well-known/` at the root of a host only. On a
+site under a path, such as `https://me.github.io/garden/`, only the tag on each
+page counts, unless you copy the rules to the site at the root.
 
 ## Drafts and scheduled notes
 

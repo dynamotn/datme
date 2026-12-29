@@ -67,10 +67,10 @@ const ASSISTANTS = {
 
 /**
  * Links that open a chat assistant asked to read a note's markdown copy.
- * The assistant fetches it, so there are none without a public site.url.
+ * The assistant fetches it, so there are none without a public site.url, or when `ai.agents` refuses assistants.
  */
 export function askAiLinks(n: Note): { name: string; href: string }[] {
-  if (!site.url || !hasMarkdown(n)) return []
+  if (!site.url || site.ai.agents === false || !hasMarkdown(n)) return []
   const s = t(n.lang)
   const prompt = s.askAiPrompt.replace("{url}", absUrl(mdUrl(n)))
   return site.askAi.map((id) => ({

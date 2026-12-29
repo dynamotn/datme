@@ -1466,6 +1466,26 @@
       },
       "description": "Chat assistants a note's markdown menu offers to open it in; needs llms and site.url."
     },
+    "ai": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "train": {
+          "type": "boolean",
+          "description": "Train AI models on the garden."
+        },
+        "search": {
+          "type": "boolean",
+          "description": "Index it for AI search and answer engines."
+        },
+        "agents": {
+          "type": "boolean",
+          "description": "Let assistants fetch a page a person asks about; false also hides the askAi links."
+        }
+      },
+      "additionalProperties": false,
+      "description": "What AI may do with the garden, told to crawlers in robots.txt and by TDMRep; a use left out is left unsaid."
+    },
     "headers": {
       "default": {
         "csp": false

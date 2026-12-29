@@ -115,6 +115,7 @@ export const SALT_KEYS = {
   oembed: "skip",
   activitypub: "skip",
   askAi: "skip",
+  ai: { train: "skip", search: "skip", agents: "skip" } satisfies Split<SiteConfig["ai"]>,
   // Pages and data built from the notes, never cached: related notes take their vectors from the cache by model.
   related: { count: "skip", mentions: "skip", semantic: "skip" } satisfies Split<SiteConfig["related"]>,
   topics: "skip",

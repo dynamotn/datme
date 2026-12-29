@@ -173,6 +173,7 @@ describe("reports", () => {
       propertiesListed: false,
       privateLinks: [{ file: "a.md", target: "Secret", shown: "" }],
       hosts: [{ host: "tiles.example", why: "map tiles" }],
+      ai: { train: false, search: true },
     }
     expect(formatPrivacy(r)).toBe(
       [
@@ -209,6 +210,12 @@ describe("reports", () => {
         "",
         "Outside hosts (1)",
         "  tiles.example  map tiles",
+        "",
+        "What AI is asked",
+        "  training models: refused",
+        "  AI search and answers: allowed",
+        "  assistants fetching a page: not said",
+        "  Crawlers choose whether to follow it; only a password keeps a published note from them.",
       ].join("\n"),
     )
     // With an allow-list, the keys shown are the ones the author chose: no advice.
