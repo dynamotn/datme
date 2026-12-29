@@ -122,7 +122,7 @@ export const SALT_KEYS = {
   graph: { depth: "skip", view: "skip" } satisfies Split<SiteConfig["graph"]>,
   search: { engine: "skip", meaning: "skip" } satisfies Split<SiteConfig["search"]>,
   stats: { hide: "skip" } satisfies Split<SiteConfig["stats"]>,
-  check: { structure: "skip", layouts: "skip", passwords: "skip" } satisfies Split<SiteConfig["check"]>,
+  check: { structure: "skip", layouts: "skip", passwords: "skip", alt: "skip" } satisfies Split<SiteConfig["check"]>,
   // Audio has its own cache, keyed by the text and the voice.
   tts: { models: "skip", folders: "skip", frontmatter: "skip" } satisfies Split<SiteConfig["tts"]>,
 } satisfies { [K in keyof SiteConfig]-?: Rule | Record<string, Rule> }

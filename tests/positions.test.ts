@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test"
 import { probeVault } from "./vault-probe"
-import { citationPlaces, linkPlaces, placeOf, propertyPlace, yamlErrorPlace } from "../src/lib/positions"
+import { citationPlaces, imagesWithoutAlt, linkPlaces, placeOf, propertyPlace, yamlErrorPlace } from "../src/lib/positions"
 
 const note = [
   "﻿---",
@@ -129,5 +129,31 @@ console.log(JSON.stringify(checkVault()))`,
     expect(at("style")).toEqual(["Note.md:4:8"])
     expect(at("chrome")).toEqual(["Note.md:5:9"])
     expect(at("ambiguous")).toEqual(["Note.md:6:11"])
+  })
+})
+
+describe("imagesWithoutAlt", () => {
+  const files = (md: string) => imagesWithoutAlt(md).map((i) => i.file)
+
+  test("finds embeds with no words, or only a size, with their places", () => {
+    expect(imagesWithoutAlt("---\nbanner: a.png\n---\nA ![[a.png]]\n![](b.jpg)")).toEqual([
+      { file: "a.png", place: { line: 4, column: 3, endLine: 4, endColumn: 13 } },
+      { file: "b.jpg", place: { line: 5, column: 1, endLine: 5, endColumn: 11 } },
+    ])
+    expect(files("![[a.png|300]] ![[a.png|300x200]] ![300](b.png) ![|300](b.png) | ![[c.png\\|80]] | ![](<my pic.png>)")).toEqual([
+      "a.png",
+      "a.png",
+      "b.png",
+      "b.png",
+      "c.png",
+      "my pic.png",
+    ])
+    expect(files("![](https://x.example/pic) ![](https://x.example/a.png?w=1)")).toEqual(["https://x.example/pic", "https://x.example/a.png?w=1"])
+  })
+
+  test("leaves described images, other embeds, links and code alone", () => {
+    expect(files("![[a.png|A bee]] ![[a.png|A bee|300]] ![A bee|300](b.png) ![A bee](b.png)")).toEqual([])
+    expect(files("![[Note]] ![[song.mp3]] ![](clip.mp4) [[a.png]] [](b.png) `![[a.png]]` %%![[a.png]]%%")).toEqual([])
+    expect(files("![](https://www.youtube.com/watch?v=dQw4w9WgXcQ) ![](https://x.com/me/status/1) ![](https://x.example/a.mp4)")).toEqual([])
   })
 })

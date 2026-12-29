@@ -378,9 +378,11 @@ export const makeSchema = (styles: readonly [StyleName, ...StyleName[]]) =>
           layouts: z.boolean().default(true),
           /** Warnings for passwords that are easy to guess, or written in notes of a vault kept in git. */
           passwords: z.boolean().default(true),
+          /** Notices for images without alt text, which screen readers cannot tell. */
+          alt: z.boolean().default(true),
         })
         .strict()
-        .default({ structure: true, layouts: true, passwords: true }),
+        .default({ structure: true, layouts: true, passwords: true, alt: true }),
       /** Point links that `datme check --external` found dead at the Internet Archive's copy. */
       archiveDeadLinks: z.boolean().default(true),
       /** Link the first mention of a term (a note tagged type/term) to its note. */

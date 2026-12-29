@@ -83,7 +83,7 @@ describe("reports", () => {
   test("a report with only notices still ends with the summary and the hint", () => {
     const report = formatReport([{ level: "info", file: "a.md", message: "orphan" }])
     expect(report).toBe(
-      '0 errors, 0 warnings, 1 notice\nNotices (links to unpublished notes, scheduled notes, orphans, dead ends, hubs, suggested layouts) are expected; "--verbose" lists them.',
+      '0 errors, 0 warnings, 1 notice\nNotices (links to unpublished notes, scheduled notes, orphans, dead ends, hubs, suggested layouts, images without alt text) are expected; "--verbose" lists them.',
     )
     expect(formatReport([], true)).toBe("0 errors, 0 warnings")
     const problems = [

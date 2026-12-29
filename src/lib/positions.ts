@@ -4,6 +4,7 @@
  * CodeMirror count them, the end just past the last character (as unist and LSP
  * do). The note is searched as written, so its code, math and comments never match.
  */
+import { embedExternal, IMAGE } from "./media"
 import { blankCode, type LinkProblem } from "./obsidian"
 import { parseYaml } from "./yaml"
 import { escapeRe } from "./html"
@@ -65,6 +66,29 @@ export function linkPlaces(raw: string, kind: LinkProblem["kind"], target: strin
     if (!!m[1] === embed && norm(file) === want) found.push([m.index, m.index + m[0].length])
   }
   return found.sort((a, b) => a[0] - b[0]).map(([start, end]) => placeOf(src, start, end))
+}
+
+/**
+ * Every image a note embeds without alt text, in order: `![[photo.jpg]]`, `![[photo.jpg|300]]`, `![](photo.jpg)`.
+ * A size is not alt text. A video, a tweet or a sound written the same way is no image.
+ */
+export function imagesWithoutAlt(raw: string): { file: string; place: Place }[] {
+  const src = unmarked(raw)
+  const text = prose(src)
+  const wordless = (alt: string) => !alt.replace(/(^|\|)\s*\d+(x\d+)?\s*$/, "").trim()
+  const found: { file: string; start: number; end: number }[] = []
+  for (const m of text.matchAll(WIKILINK)) {
+    const [target, ...alt] = m[2].replace(/\\\|/g, "|").split("|")
+    const file = target.split("#")[0].trim()
+    if (m[1] && IMAGE.test(file) && wordless(alt.join("|"))) found.push({ file, start: m.index, end: m.index + m[0].length })
+  }
+  for (const m of text.matchAll(/!\[([^\]\n]*)\]\(\s*(?:<([^>\n]+)>|([^)\s]+))[^)\n]*\)/g)) {
+    const file = m[2] ?? m[3]
+    // An address needs no extension to be a picture; a file of the vault does.
+    const image = /^https?:/i.test(file) ? (embedExternal("", file) ?? "<img").startsWith("<img") : IMAGE.test(file.split("#")[0])
+    if (image && wordless(m[1])) found.push({ file, start: m.index, end: m.index + m[0].length })
+  }
+  return found.sort((a, b) => a.start - b.start).map(({ file, start, end }) => ({ file, place: placeOf(src, start, end) }))
 }
 
 /** Every place a note cites `@key` inside brackets, in order. */

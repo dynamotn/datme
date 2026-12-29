@@ -22,7 +22,7 @@ import { suggestLayouts } from "./layout-hints"
 import { publishedSources } from "./doctor"
 import { inGit, passwordProblems } from "./passwords"
 import { formatBytes } from "./client-data"
-import type { Place } from "./positions"
+import { imagesWithoutAlt, type Place } from "./positions"
 import type { AiPolicy } from "./ai-policy"
 import type { Node } from "unist"
 import type { Code, InlineCode } from "mdast"
@@ -234,6 +234,23 @@ function queriesIn(src: string): { value: string; place: Place }[] {
   return found
 }
 
+/**
+ * A notice for each image a published note embeds without alt text. A slide deck is left out: Marp reads the
+ * brackets of its images as sizes and backgrounds.
+ */
+export function altProblems(): Problem[] {
+  return getVault().notes[site.defaultLang].flatMap((n) =>
+    n.slides
+      ? []
+      : imagesWithoutAlt(fs.readFileSync(n.source.file, "utf8")).map(({ file, place }) => ({
+          level: "info" as const,
+          file: n.key + ".md",
+          message: `image "${file}" has no alt text: say what it shows, as in ![[photo.jpg|A bee on clover]]`,
+          ...place,
+        })),
+  )
+}
+
 /** Above this many bytes in a language, the MiniSearch index is worth trading for Pagefind. */
 export const SEARCH_INDEX_LIMIT = 2_000_000
 /** Characters of each note's text the MiniSearch index holds. */
@@ -282,6 +299,7 @@ export function checkVault(): Problem[] {
     ...accentProblems(site.theme.accent, stylesInUse(), accentFile),
     ...queryProblems(),
     ...searchProblems(),
+    ...(site.check.alt ? altProblems() : []),
     ...(site.check.passwords ? passwordProblems(publishedSources(), process.env, inGit(site.vault)) : []),
   ]
   for (const [list, items] of [
@@ -356,7 +374,9 @@ export function formatReport(problems: Problem[], verbose = false): string {
   const counts = countProblems(problems)
   lines.push("", summarize(counts))
   if (!verbose && counts.info) {
-    lines.push('Notices (links to unpublished notes, scheduled notes, orphans, dead ends, hubs, suggested layouts) are expected; "--verbose" lists them.')
+    lines.push(
+      'Notices (links to unpublished notes, scheduled notes, orphans, dead ends, hubs, suggested layouts, images without alt text) are expected; "--verbose" lists them.',
+    )
   }
   return lines.join("\n").replace(/^\n/, "")
 }

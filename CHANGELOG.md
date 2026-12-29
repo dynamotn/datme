@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `ai` in `datme.yaml` says what AI may do with the garden: `train` models on it, index it for AI `search`, and let assistants (`agents`) open its pages. `robots.txt` disallows the known crawlers of each use refused and carries the shared `__usage_ai-training` preference and `Content-Signal`; `train: false` also reserves text and data mining rights with TDMRep, and `agents: false` hides the links that open a note in an assistant. `datme check --privacy` prints the policy. Without `ai` nothing changes. These are requests that crawlers choose to follow, as the privacy docs explain.
 - `datme schema [vault]` prints as JSON the styles, page layouts, chromes, stages, languages and frontmatter properties a note of the vault can use, the theme pack's styles included, for editors and plugins.
+- `datme check` notices images without alt text, with their line, including those whose only words are a size (`![[photo.jpg|300]]`). `check: { alt: false }` turns the notices off.
 
 ### Changed
 

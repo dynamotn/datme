@@ -152,6 +152,12 @@ The warning gives each ratio and an accent of the same hue, darker or
 lighter, that passes. A theme pack's style is read on the ground of its base;
 a ground its stylesheets change is not seen.
 
+`check` notices each image without alt text, the words a screen reader says
+in its place: `![[photo.jpg]]`, `![[photo.jpg|300]]` (a size is not alt text)
+and `![](photo.jpg)`. Write `![[photo.jpg|A bee on clover]]` or
+`![A bee on clover](photo.jpg)`. Slide decks are left out, and
+`check: { alt: false }` in `datme.yaml` turns the notices off.
+
 `check` runs every Dataview query of the published notes, ```` ```dataview ````
 blocks and inline `` `= …` `` alike. One that cannot run is an error, since the
 page would show the error instead of a result; one that datme does not

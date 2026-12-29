@@ -29,7 +29,28 @@ describe("datme check", () => {
   })
 
   test("resolved links, embeds and exported drawings are not problems", () => {
-    expect(problems.some((p) => /Niklas|diagram|Flow|Library/.test(p.message))).toBe(false)
+    expect(problems.some((p) => p.level !== "info" && /Niklas|diagram|Flow|Library/.test(p.message))).toBe(false)
+  })
+
+  test("an image without alt text is a notice at its line; check.alt: false leaves them out", () => {
+    const missing = (list: typeof problems) => list.filter((p) => p.message.includes("has no alt text"))
+    expect(missing(problems).find((p) => p.file === "03_Atomic/Zettelkasten.md")).toEqual({
+      level: "info",
+      file: "03_Atomic/Zettelkasten.md",
+      message: 'image "diagram.png" has no alt text: say what it shows, as in ![[photo.jpg|A bee on clover]]',
+      line: 37,
+      column: 1,
+      endLine: 37,
+      endColumn: 21,
+    })
+    // The brackets of a slide deck's images hold sizes.
+    expect(missing(problems).some((p) => p.file === "07_Project/Talk.md")).toBe(false)
+    site.check.alt = false
+    try {
+      expect(missing(checkVault())).toEqual([])
+    } finally {
+      site.check.alt = true
+    }
   })
 
   test("the report hides private links unless verbose, and ends with a summary", () => {
@@ -38,7 +59,7 @@ describe("datme check", () => {
     expect(formatReport(problems)).not.toContain('"Private"')
     expect(formatReport(problems, true)).toContain('"Private"')
     expect(formatReport(problems)).toEndWith(
-      `${summarize(counts)}\nNotices (links to unpublished notes, scheduled notes, orphans, dead ends, hubs, suggested layouts) are expected; "--verbose" lists them.`,
+      `${summarize(counts)}\nNotices (links to unpublished notes, scheduled notes, orphans, dead ends, hubs, suggested layouts, images without alt text) are expected; "--verbose" lists them.`,
     )
   })
 })
