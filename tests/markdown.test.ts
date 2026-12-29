@@ -62,6 +62,17 @@ describe("note rendering", () => {
   })
 })
 
+describe("code blocks", () => {
+  test("blank lines at the start of a block stay, as does the title of its fence", async () => {
+    const lines = async (md: string) => ((await renderMarkdown(md, "en-US", "code")).match(/class="line"/g) ?? []).length
+    expect(await lines("```\na\n```")).toBe(1)
+    expect(await lines("```\n\n\na\n```")).toBe(3)
+    const html = await renderMarkdown('```js title="app.js"\n\na\n```', "en-US", "code")
+    expect(html).toContain("app.js")
+    expect(html).not.toContain("blank-lines")
+  })
+})
+
 describe("links", () => {
   test("external links open in a new tab", () => {
     expect(luhmann.html).toContain('<a href="https://example.org" target="_blank" rel="noopener noreferrer" class="external">')

@@ -17,7 +17,7 @@ import { visit, SKIP } from "unist-util-visit"
 import { toString as hastToString } from "hast-util-to-string"
 import { fromHtml } from "hast-util-from-html"
 import type { Root as MdRoot, Blockquote, ListItem, Paragraph, PhrasingContent, Code, InlineCode, Text } from "mdast"
-import type { Root as HastRoot, Element, ElementContent } from "hast"
+import type { Root as HastRoot, Element, ElementContent, Text as HastText } from "hast"
 import type { Lang } from "../site.config"
 import { getVault, vaultMemo, type Note } from "./vault"
 import { anchorOf } from "./obsidian"
@@ -280,6 +280,33 @@ const remarkMermaid: Plugin<[], MdRoot> = () => (tree) => {
     }
   })
 }
+
+/** The code of each fenced or indented block, as `<pre><code>`. */
+function codeText(tree: HastRoot, change: (code: Element, text: HastText) => void): void {
+  visit(tree, "element", (node) => {
+    const code = node.tagName === "pre" ? node.children[0] : undefined
+    const text = code?.type === "element" && code.tagName === "code" ? code.children[0] : undefined
+    if (text?.type === "text") change(code as Element, text)
+  })
+}
+
+/**
+ * hast-util-raw 9.1.1 and later take the first newline of a code block for the one HTML ignores after `<pre>`,
+ * so a block that starts with blank lines loses one. They go through rehype-raw as an attribute instead.
+ */
+const rehypeKeepBlankLines: Plugin<[], HastRoot> = () => (tree) =>
+  codeText(tree, (code, text) => {
+    const blank = text.value.match(/^\n+(?=[^\n])/)?.[0].length
+    if (!blank) return
+    code.properties.dataBlankLines = blank
+    text.value = text.value.slice(blank)
+  })
+
+const rehypeRestoreBlankLines: Plugin<[], HastRoot> = () => (tree) =>
+  codeText(tree, (code, text) => {
+    text.value = "\n".repeat(Number(code.properties.dataBlankLines ?? 0)) + text.value
+    delete code.properties.dataBlankLines
+  })
 
 interface DecorateOpts {
   out: Partial<Rendered>
@@ -737,7 +764,9 @@ function processorFor(lang: Lang, stack: string[], out: Partial<Rendered>, hardB
     .use(remarkMermaid)
     .use(user.remark)
     .use(remarkRehype, { allowDangerousHtml: true })
+    .use(rehypeKeepBlankLines)
     .use(rehypeRaw)
+    .use(rehypeRestoreBlankLines)
     .use(rehypeBlockEmbeds)
     .use(rehypeBlockIds)
     .use(rehypeKatex)
