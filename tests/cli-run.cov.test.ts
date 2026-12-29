@@ -153,10 +153,6 @@ describe("the build cache", () => {
     const fresh = path.join(tmp, "claim-new")
     claimCache(fresh)
     expect(fs.existsSync(path.join(fresh, ".datme-cache"))).toBe(true)
-    const older = dir("claim-old")
-    fs.mkdirSync(path.join(older, "notes"))
-    claimCache(older)
-    expect(fs.existsSync(path.join(older, ".datme-cache"))).toBe(true)
     const foreign = dir("claim-foreign")
     fs.writeFileSync(path.join(foreign, "thesis.md"), "keep me")
     expect(() => claimCache(foreign)).toThrow("is not empty and was not created by datme")
@@ -545,6 +541,7 @@ describe("run, Astro commands", () => {
     const cache = dir("fresh-cache")
     fs.mkdirSync(path.join(cache, "og"))
     fs.writeFileSync(path.join(cache, "og", "card"), "x")
+    fs.writeFileSync(path.join(cache, ".datme-cache"), "")
     await run({ command: "build", vault: fixture, out: path.join(tmp, "site-fresh"), fresh: true }, { DATME_CACHE: cache }, tmp)
     expect(fs.readdirSync(cache)).toEqual([".datme-cache"])
     const env: Record<string, string> = { DATME_CACHE: "" }

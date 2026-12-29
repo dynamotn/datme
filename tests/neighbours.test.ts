@@ -47,6 +47,33 @@ describe("neighbour gardens", () => {
     expect(findInGarden("stranger", "Roses", "vi-VN", file)).toBeUndefined()
   })
 
+  test("an index holding anything but notes of that garden neither breaks the build nor links elsewhere", async () => {
+    const file = path.join(tmp, "hostile.json")
+    const index = (notes: unknown[]) => async () => Response.json({ notes })
+    const real = globalThis.fetch
+    globalThis.fetch = index([
+      null,
+      { u: "/No-title" },
+      { u: "javascript:alert(1)//", t: "Script" },
+      { u: "https://evil.example/x", t: "Elsewhere" },
+      { u: "//evil.example/x", t: "Scheme" },
+      { u: "http://[", t: "Malformed" },
+      { u: "/Good", t: "Good", a: ["Fine", 3] },
+    ]) as unknown as typeof fetch
+    try {
+      for (const garden of ["https://friend.example", "https://friend.example/garden"]) {
+        expect(await fetchNeighbours({ friend: garden }, ["en-US"], file, 5)).toEqual([])
+        for (const title of ["Script", "Elsewhere", "Scheme", "Malformed"]) {
+          const url = findInGarden("friend", title, "en-US", file)?.url
+          expect(url === undefined || new URL(url).origin === "https://friend.example").toBe(true)
+        }
+        expect(findInGarden("friend", "Fine", "en-US", file)).toEqual({ url: `${garden}/Good`, title: "Good" })
+      }
+    } finally {
+      globalThis.fetch = real
+    }
+  })
+
   test("a garden out of reach keeps its last known notes", async () => {
     const file = path.join(tmp, "b.json")
     const garden = `http://localhost:${server.port}`

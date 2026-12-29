@@ -89,8 +89,6 @@ const MARKER = ".datme-build"
 
 /** Marks a directory as datme's build cache, so builds may delete in it. */
 const CACHE_MARKER = ".datme-cache"
-/** What datme writes in its cache: the kinds of render-cache and the dead links. */
-const CACHE_ENTRIES = ["notes", "og", "img", "img-size", "img-orig", "lqip", "diagrams", "embeddings", "tts", "preview", DEAD_LINKS_FILE, NEIGHBOURS_FILE]
 
 /** Where the system keeps caches: $XDG_CACHE_HOME or ~/.cache, ~/Library/Caches on macOS, %LOCALAPPDATA% on Windows. */
 export function userCacheDir(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform, home = os.homedir()): string {
@@ -430,9 +428,10 @@ export function pruneCache(root: string, since: number): void {
  */
 export function claimCache(dir: string): void {
   const entries = fs.existsSync(dir) ? fs.readdirSync(dir) : []
-  // A cache an older datme wrote has no marker, only datme's own entries.
-  if (entries.length && !entries.includes(CACHE_MARKER) && !entries.every((e) => CACHE_ENTRIES.includes(e))) {
-    throw new CliError(`DATME_CACHE "${dir}" is not empty and was not created by datme; choose another directory.`)
+  if (entries.length && !entries.includes(CACHE_MARKER)) {
+    throw new CliError(
+      `The cache directory "${dir}" is not empty and was not created by datme; set DATME_CACHE to another one, or delete it if it is an old cache.`,
+    )
   }
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(path.join(dir, CACHE_MARKER), "datme's build cache: files no build uses are deleted.\n")

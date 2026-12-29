@@ -1,3 +1,9 @@
+import type { Image } from "mdast"
+import { unified } from "unified"
+import remarkGfm from "remark-gfm"
+import remarkParse from "remark-parse"
+import { SKIP, visit } from "unist-util-visit"
+
 /**
  * How a link to a note that is not published shows on the site:
  * text: its words, as written; placeholder: a neutral marker instead;
@@ -19,6 +25,65 @@ export function privateLinkText(mode: PrivateLinks, target: string, alias: strin
   if (mode === "hide") return alias && !showsName(target, alias) ? alias : ""
   return alias ?? nameOf(target)
 }
+
+/** The words the page shows for a link to a private note, or undefined when the target is not one. */
+type PrivateWords = (target: string, alias: string | undefined) => string | undefined
+
+const file = (target: string) => {
+  const path = target.split("#")[0].trim()
+  try {
+    return decodeURI(path)
+  } catch {
+    return path
+  }
+}
+
+/** A text with its `[[links]]` to private notes as the words shown for them. */
+export function withoutPrivateWikilinks(text: string, words: PrivateWords): string {
+  return text.replace(/!?\[\[([^[\]\n]+?)\]\]/g, (link, inner: string) => {
+    const raw = inner.replace(/\\\|/g, "|")
+    const pipe = raw.indexOf("|")
+    const target = file(pipe >= 0 ? raw.slice(0, pipe) : raw)
+    // [[#heading]] points into the note itself.
+    return (target ? words(target, pipe >= 0 ? raw.slice(pipe + 1).trim() : undefined) : undefined) ?? link
+  })
+}
+
+/** The same for markdown links and images, found by the parser: inline, with a title, or with their target defined apart. */
+export function withoutPrivateMarkdownLinks(md: string, words: PrivateWords): string {
+  // Only a target inside the vault can be private; most notes hold none, and are not parsed.
+  if (!/\](?:\(|:)\s*<?(?!https?:|mailto:|[#/\s])/.test(md)) return md
+  const tree = unified().use(remarkParse).use(remarkGfm).parse(md)
+  const hidden = new Map<string, string>()
+  visit(tree, "definition", (d) => {
+    if (words(file(d.url), undefined) !== undefined) hidden.set(d.identifier, file(d.url))
+  })
+  const edits: [from: number, to: number, text: string][] = []
+  visit(tree, (node) => {
+    const [from, to] = [node.position?.start.offset ?? 0, node.position?.end.offset ?? 0]
+    if (node.type === "definition" && hidden.has(node.identifier)) edits.push([from, to, ""])
+    const target =
+      node.type === "link" || node.type === "image"
+        ? file(node.url)
+        : node.type === "linkReference" || node.type === "imageReference"
+          ? hidden.get(node.identifier)
+          : undefined
+    if (!target) return
+    const text =
+      "children" in node
+        ? md.slice(node.children[0]?.position?.start.offset ?? to, node.children.at(-1)?.position?.end.offset ?? to)
+        : ((node as Image).alt ?? "")
+    const shown = words(target, text)
+    if (shown === undefined) return
+    edits.push([from, to, shown])
+    return SKIP
+  })
+  for (const [from, to, text] of edits.sort((a, b) => b[0] - a[0])) md = md.slice(0, from) + text + md.slice(to)
+  return md
+}
+
+/** The same for a frontmatter value, which may hold either kind. */
+export const withoutPrivateLinks = (text: string, words: PrivateWords) => withoutPrivateMarkdownLinks(withoutPrivateWikilinks(text, words), words)
 
 /** An outside host the built site loads something from, and why. */
 export interface Host {

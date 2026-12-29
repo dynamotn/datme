@@ -230,7 +230,7 @@ name>-<id>` under `$XDG_CACHE_HOME` (or `~/.cache`) on Linux,
 `~/Library/Caches` on macOS and `%LOCALAPPDATA%` on Windows, so building one
 vault never prunes another's. `$DATME_CACHE` moves it (handy for CI caches), an empty value turns it off, and `--fresh` starts from scratch.
 Since datme deletes what a build no longer uses, `$DATME_CACHE` must name an
-empty directory or one datme filled; any other stops the build.
+empty directory or one datme marked as its cache; any other stops the build.
 
 ## AI assistants
 

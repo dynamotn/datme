@@ -480,7 +480,8 @@ function linkTo(page: Page): Link {
   return { kind: "link", key: page.key, title: page.title, url: page.url }
 }
 
-function toValue(v: unknown, engine: Engine): Value {
+/** A frontmatter value as queries read it: dates and `[[links]]` typed, in lists and maps too. */
+export function toValue(v: unknown, engine: Engine): Value {
   if (v == null) return null
   if (Array.isArray(v)) return v.map((x) => toValue(x, engine))
   if (v instanceof Date) return v
@@ -858,7 +859,7 @@ function call(fn: string, args: Value[], engine: Engine, fns: (Fn | undefined)[]
     case "string":
       return str(a)
     case "round":
-      return typeof a === "number" ? Number(a.toFixed(typeof b === "number" ? b : 0)) : null
+      return typeof a === "number" ? Number(a.toFixed(typeof b === "number" ? Math.min(100, Math.max(0, Math.trunc(b) || 0)) : 0)) : null
     case "min":
       return (Array.isArray(a) ? a : args).reduce<Value>((m, x) => (m == null || compare(x, m) < 0 ? x : m), null)
     case "max":

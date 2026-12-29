@@ -97,12 +97,24 @@ describe("reading", () => {
   test("a protected note opens with its password, and not with another", async () => {
     await open("/06_Reference/Secret")
     const form = page.locator("form.locked")
-    await form.locator("input[name=password]").fill("not the password")
-    await form.locator("input[name=password]").press("Enter")
+    await form.locator("input[type=password]").fill("not the password")
+    await form.locator("input[type=password]").press("Enter")
     await page.locator(".locked-error").waitFor({ state: "visible" })
-    await form.locator("input[name=password]").fill(SECRET_PASSWORD)
-    await form.locator("input[name=password]").press("Enter")
+    await form.locator("input[type=password]").fill(SECRET_PASSWORD)
+    await form.locator("input[type=password]").press("Enter")
     await page.getByText("Protected content must never be emitted.").waitFor({ state: "visible" })
+  }, 30_000)
+
+  test("a protected note opened as a stacked column opens there, and its password never reaches the address", async () => {
+    await open("/03_Atomic/Zettelkasten")
+    await page.evaluate(() => localStorage.setItem("stack", "1"))
+    await open("/03_Atomic/Zettelkasten?stack=/06_Reference/Secret")
+    const column = page.locator('[data-stack-col][data-url="/06_Reference/Secret"]')
+    await column.locator("input[type=password]").fill(SECRET_PASSWORD)
+    await column.locator("input[type=password]").press("Enter")
+    await column.getByText("Protected content must never be emitted.").waitFor({ state: "visible" })
+    expect(page.url()).not.toContain("password")
+    expect(page.url()).not.toContain(encodeURIComponent(SECRET_PASSWORD))
   }, 30_000)
 
   test("the service worker installs", async () => {

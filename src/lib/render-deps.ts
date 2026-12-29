@@ -67,7 +67,9 @@ function selfSignature(note: Note): string {
   return page ? pageSignature(page, note) : ""
 }
 
-const FENCE = /^\s*(`{3,}|~{3,})\s*(dataview|tasks|query|leaflet|contributionGraph|base)\b[^\n]*\n([\s\S]*?)^\s*\1/gim
+/** A block that reads the vault, also in a callout, a quote, a list item or a footnote: `quoted` holds the marks before it. */
+const FENCE =
+  /^(?<quoted>(?:[ \t>]|[-*+][ \t]|\d+[.)][ \t]|\[\^[^\]\n]+\]:)*)(?<marker>`{3,}|~{3,})\s*(?<kind>dataview|tasks|query|leaflet|contributionGraph|base)\b[^\n]*\n(?<source>[\s\S]*?)^[ \t>]*\k<marker>/gim
 
 /** Keys of the notes a note embeds (![[note]]), in its rendered markdown. */
 function embedded(md: string): string[] {
@@ -86,7 +88,7 @@ function clock(src: string): string | undefined | null {
  */
 function showsFeed(md: string, fences: RegExpMatchArray[]): boolean {
   const feed = /\bnotion-feed\b/
-  if (fences.some((m) => m[2].toLowerCase() === "base" && feed.test(m[3]))) return true
+  if (fences.some((m) => m.groups!.kind.toLowerCase() === "base" && feed.test(m.groups!.source))) return true
   const docs = getVault().docs
   return [...md.matchAll(/class="base-ph" data-rel="([^"]*)"/g)].some((m) =>
     feed.test(docs.get(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"))?.src ?? ""),
@@ -107,13 +109,15 @@ export function dependencies(note: Note, depth = 0, seen = new Set<string>()): s
   const inline = [...md.matchAll(/`=\s([^`]*)`/g)].map((m) => m[1])
   if (fences.length || inline.length || /base-ph/.test(md)) parts.push(`self:${selfSignature(note)}`)
   if (showsFeed(md, fences)) return undefined
-  for (const src of [...fences.map((m) => m[3]), ...inline]) {
+  for (const src of [...fences.map((m) => m.groups!.source), ...inline]) {
     const day = clock(src)
     if (day === null) return undefined
     if (day) parts.push(day)
   }
   for (const m of fences) {
-    parts.push(m[2].toLowerCase() === "dataview" ? `query:${querySignature(m[3], lang)}` : `vault:${vaultSignature(lang)}`)
+    const { quoted, kind, source } = m.groups!
+    // In a quote each line of the query still has its `>`, so its scope cannot be told.
+    parts.push(kind.toLowerCase() === "dataview" && !quoted.trim() ? `query:${querySignature(source, lang)}` : `vault:${vaultSignature(lang)}`)
   }
   // Without a link, an inline query can only read the note itself.
   if (inline.some((src) => src.includes("[["))) parts.push(`vault:${vaultSignature(lang)}`)

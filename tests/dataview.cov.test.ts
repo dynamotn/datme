@@ -89,6 +89,9 @@ describe("functions", () => {
   test("round, min, max and sum", () => {
     expect(ev("round(2.567, 1)")).toBe(2.6)
     expect(ev("round(2.567)")).toBe(3)
+    // A count of digits toFixed refuses must not stop the build.
+    expect(ev("round(123.456, -1)")).toBe(123)
+    expect(ev("round(1.5, 999)")).toBe(1.5)
     expect(ev("round(Genre)")).toBeNull()
     expect(ev("min(scores)")).toBe(1)
     expect(ev("max(3, 9, 4)")).toBe(9)

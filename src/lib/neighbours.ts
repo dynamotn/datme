@@ -75,7 +75,8 @@ export function findInGarden(name: string, target: string, lang: string, file?: 
         const tail = fold(p.replace(/\/+$/, ""))
         return tail.endsWith("/" + want.replace(/ /g, "-")) || tail.endsWith("/" + want)
       })
-    if (hit) return { url: remoteUrl(hit.u, garden.url), title: hit.t }
+    const url = hit && remoteUrl(hit.u, garden.url)
+    if (url) return { url, title: hit.t }
   }
   return null
 }
@@ -83,11 +84,29 @@ export function findInGarden(name: string, target: string, lang: string, file?: 
 /**
  * The full URL of a note of a garden from its index. A garden served under a
  * path lists its notes under it, unless it was built before datme knew of
- * paths: those are put under it.
+ * paths: those are put under it. undefined for a URL outside the garden's own
+ * site: its index is someone else's data, and may hold `javascript:` or worse.
  */
-function remoteUrl(u: string, gardenUrl: string): string {
+function remoteUrl(u: string, gardenUrl: string): string | undefined {
   const base = basePath(gardenUrl)
-  return new URL(u.startsWith(base) ? u : withBase(u, base), gardenUrl + "/").href
+  try {
+    const url = new URL(u.startsWith(base) ? u : withBase(u, base), gardenUrl + "/")
+    return url.origin === new URL(gardenUrl).origin ? url.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const isText = (v: unknown): v is string => typeof v === "string"
+
+/** The notes of a fetched index, without the entries that are not notes. */
+function remotes(list: unknown[]): Remote[] {
+  return list.flatMap((n) => {
+    const { u, t, a } = (n ?? {}) as Record<string, unknown>
+    if (!isText(u) || !isText(t)) return []
+    const aliases = Array.isArray(a) ? a.filter(isText) : []
+    return [{ u, t, ...(aliases.length ? { a: aliases } : {}) }]
+  })
 }
 
 /** Fetch a URL as JSON within a few seconds, or undefined. */
@@ -123,8 +142,8 @@ export async function fetchNeighbours(neighbours: Record<string, string>, langs:
     Object.entries(neighbours).map(async ([name, url]) => {
       const notes: Record<string, Remote[]> = {}
       const tryLang = async (lang: string) => {
-        const data = (await getJson(`${url}/static/contentIndex.${lang}.json`)) as { notes?: Remote[] } | undefined
-        if (Array.isArray(data?.notes)) notes[lang] = data.notes.map((n) => ({ u: n.u, t: n.t, ...(n.a?.length ? { a: n.a } : {}) }))
+        const data = (await getJson(`${url}/static/contentIndex.${lang}.json`)) as { notes?: unknown } | null | undefined
+        if (Array.isArray(data?.notes)) notes[lang] = remotes(data.notes)
       }
       await Promise.all(langs.map(tryLang))
       if (!Object.keys(notes).length) {

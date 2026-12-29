@@ -13,6 +13,8 @@ import { mediaFragment, parseCues, sidecars, transcriptHtml } from "./transcript
 import { markdownSafe } from "./excalidraw"
 import { CODE_SPAN } from "./links"
 import { t } from "./i18n"
+import { replaceComments } from "./comments"
+import { withoutPrivateMarkdownLinks } from "./privacy"
 import { GARDEN_LINK } from "./neighbours"
 import { escapeAttr } from "./html"
 
@@ -126,9 +128,6 @@ function plainLine(line: string, words: LinkWords): string {
     .slice(0, 220)
 }
 
-/** An HTML comment, including the short `<!-->` and `<!--->` that CommonMark counts as whole comments. */
-const COMMENT = /<!--(?:-?>|[\s\S]*?-->)/g
-
 /**
  * Inline math as Obsidian reads it: no space just inside the dollars and no
  * digit right after the closing one, so "$5 and $10" stays text. `$$` is left
@@ -155,10 +154,8 @@ function maskIndentedCode(md: string, mask: (s: string) => string): string {
 /** What a fenced code block becomes: masked whole, unless it holds markdown. */
 type Fence = (block: string, info: string, body: string, offset: number) => string
 
-const FENCE = /^(\s*)(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)\n\s*\2[^\S\n]*$/gm
-
-/** An Obsidian comment, `%%…%%`, inline or over several lines. */
-const OBSIDIAN_COMMENT = /%%[\s\S]*?%%/g
+/** The words after ``` hold no backtick: "```npm test``` runs" is inline code. */
+const FENCE = /^(\s*)(`{3,}(?=[^`\n]*\n)|~{3,})([^\n]*)\n([\s\S]*?)\n\s*\2[^\S\n]*$/gm
 
 function maskFences(md: string, fence: Fence): string {
   return md.replace(FENCE, (m, _indent, _marker, info: string, body: string, offset: number) => fence(m, info, body, offset))
@@ -181,27 +178,24 @@ export function blankCode(md: string): string {
     const at = m.indexOf("\n") + 1
     return blank(m.slice(0, at)) + maskFences(body, fence) + blank(m.slice(at + body.length))
   }
-  return maskCode(md, blank, fence).replace(OBSIDIAN_COMMENT, blank)
+  return maskCode(
+    replaceComments(md, (s) => (s.startsWith("%%") ? blank(s) : s)),
+    blank,
+    fence,
+  )
 }
 
 /**
  * Markdown without its comments, `%%…%%` and HTML, as the page shows it: a
  * comment mark inside code or math is text. For the plain-text copies of a note.
  */
-export function withoutComments(md: string): string {
-  const masks: string[] = []
-  const mask = (s: string) => `\u0000${masks.push(s) - 1}\u0000`
-  // A ```tabs block is markdown the page shows, so only the code inside it keeps its comment marks.
-  const fence: Fence = (m, info, body) => {
-    if (!/^\s*tabs\s*$/i.test(info)) return mask(m)
-    // Its fence lines masked apart, so their backticks cannot pair up as a code span around it.
-    const at = m.indexOf("\n") + 1
-    return mask(m.slice(0, at)) + maskFences(body, fence) + mask(m.slice(at + body.length))
-  }
-  let out = maskCode(md, mask, fence).replace(OBSIDIAN_COMMENT, "").replace(COMMENT, "")
-  // A mask may hold an earlier one, such as a code span inside inline math.
-  while (/\u0000\d+\u0000/.test(out)) out = out.replace(/\u0000(\d+)\u0000/g, (_m, i) => masks[Number(i)])
-  return out
+export const withoutComments = (md: string): string => replaceComments(md, () => "")
+
+/** Rewrite a note's markdown with `edit`, which never sees its comments. */
+export function aroundComments(md: string, edit: (md: string) => string): string {
+  const comments: string[] = []
+  const open = replaceComments(md, (s) => `\u0003${comments.push(s) - 1}\u0003`)
+  return edit(open).replace(/\u0003(\d+)\u0003/g, (_m, i) => comments[Number(i)])
 }
 
 /**
@@ -249,10 +243,11 @@ export function preprocess(src: string, ctx: Ctx): { md: string; links: LinkRef[
   // ```tabs blocks hold markdown, not code: they become tabs whose content is converted like the rest.
   const fence: Fence = (m, info, body, offset) =>
     !ctx.slides && /^\s*tabs\s*$/i.test(info) ? maskFences(tabsHtml(body, `${ctx.dir}:${offset}`), fence) : mask(m)
-  let md = maskCode(src, mask, fence).replace(OBSIDIAN_COMMENT, "")
   // A deck keeps its comments (directives, speaker notes) and styles, untouched by tags and highlights.
   // Elsewhere a comment loses its words but stays, empty: like any comment it may end a list or start a block of HTML.
-  md = ctx.slides ? md.replace(/<!--[\s\S]*?-->|<style\b[\s\S]*?<\/style>/gi, (m) => mask(m)) : md.replace(COMMENT, "<!---->")
+  const open = replaceComments(src, (s) => (s.startsWith("%%") ? "" : ctx.slides ? mask(s.replace(/%%[\s\S]*?%%/g, "")) : "<!---->"))
+  let md = maskCode(open, mask, fence)
+  if (ctx.slides) md = md.replace(/<style\b[\s\S]*?<\/style>/gi, (m) => mask(m))
 
   // Multi-Column Markdown regions; their settings block is masked like any code by now.
   if (!ctx.slides) md = columnsHtml(md, (text) => masks[Number(text.match(/^\u0000(\d+)\u0000$/)?.[1] ?? NaN)])
@@ -386,6 +381,12 @@ export function preprocess(src: string, ctx: Ctx): { md: string; links: LinkRef[
     const pics = light && dark ? img(light, "drawing-light") + img(dark, "drawing-dark") : img((light ?? dark)!, "")
     return `<span class="drawing"${width}>${pics}</span>`
   }
+
+  // Links to private notes, however they are written; the rules below read the usual forms of the others.
+  md = withoutPrivateMarkdownLinks(md, (target, alias) => {
+    const shown = privateWords(target, alias)
+    return shown === undefined ? undefined : privateSpan("link", target, shown)
+  })
 
   // Wikilinks and embeds: [[target#fragment|alias]] and ![[...]]; tables escape the pipe as \|.
   md = md.replace(/(!?)\[\[([^[\]\n]+?)\]\]/g, (_m, bang: string, inner: string, offset: number, whole: string) => {
@@ -543,6 +544,7 @@ export function preprocess(src: string, ctx: Ctx): { md: string; links: LinkRef[
     md = md.replace(/(<(script|style)\b[\s\S]*?<\/\2>|<[^>\n]*>|https?:\/\/\S+)|(?<![\\$])\$(?!\$)/gi, (_m, kept: string | undefined) => kept ?? "&#36;")
   }
 
-  md = md.replace(/\u0000(\d+)\u0000/g, (_m, i) => masks[Number(i)])
+  // A mask may hold an earlier one, such as a deck's comment inside code.
+  while (/\u0000\d+\u0000/.test(md)) md = md.replace(/\u0000(\d+)\u0000/g, (_m, i) => masks[Number(i)])
   return { md, links, assets, docs, problems }
 }

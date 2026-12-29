@@ -1,5 +1,6 @@
 import { site } from "../site.config"
 import { getVault, type Layout, type Note } from "./vault"
+import { withoutPrivateLinks } from "./privacy"
 import { GLOBAL as MARP_DIRECTIVES } from "./slides"
 
 export type PropValue = { kind: "text"; text: string; href?: string } | { kind: "list"; items: PropValue[] } | { kind: "map"; entries: [string, PropValue][] }
@@ -83,7 +84,8 @@ export function toProp(
     return { kind: "text", text: link[2] ?? note?.title ?? link[1], href: note?.url }
   }
   if (/^(https?:\/\/|mailto:)/.test(text)) return { kind: "text", text: text.replace(/^mailto:/, ""), href: text }
-  return { kind: "text", text }
+  const open = withoutPrivateLinks(text, hidden).trim()
+  return open ? { kind: "text", text: open } : undefined
 }
 
 /** Properties the head or body of a layout already shows. */

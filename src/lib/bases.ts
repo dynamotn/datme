@@ -4,7 +4,7 @@
  */
 import { yearOf } from "./calendar"
 import { parseYaml } from "./yaml"
-import { compare, memo, pageOf, type Engine, type Link, type Page, type Value } from "./dataview"
+import { compare, memo, pageOf, toValue, type Engine, type Link, type Page, type Value } from "./dataview"
 
 export class BaseError extends Error {
   constructor(message?: string) {
@@ -271,15 +271,10 @@ function buildFile(page: Page, engine: Engine): Record<string, Value> {
 }
 
 function thisObject(page: Page, engine: Engine): Value {
-  return { ...Object.fromEntries(Object.keys(page.fields).map((k) => [k, noteValue(page, k)])), file: fileObject(page, engine) }
+  return { ...Object.fromEntries(Object.keys(page.fields).map((k) => [k, noteValue(page, k, engine)])), file: fileObject(page, engine) }
 }
 
-function noteValue(page: Page, name: string): Value {
-  const v = page.fields[name] ?? page.fields[name.toLowerCase()]
-  if (v == null) return null
-  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v))) return new Date(v)
-  return v as Value
-}
+const noteValue = (page: Page, name: string, engine: Engine): Value => toValue(page.fields[name] ?? page.fields[name.toLowerCase()], engine)
 
 /** Value of a property id as used in `order` and `sort`: file.x, note.x, formula.x or a bare note property. */
 export function property(id: string, page: Page, engine: Engine, formulas: Record<string, string>): Value {
@@ -289,17 +284,18 @@ export function property(id: string, page: Page, engine: Engine, formulas: Recor
 function evaluate(e: Expr, ctx: Ctx): Value {
   switch (e.k) {
     case "lit":
-      return e.v
+      // Compared with a property holding a link, "[[Note]]" is that link.
+      return typeof e.v === "string" && e.v.startsWith("[[") ? toValue(e.v, ctx.engine) : e.v
     case "list":
       return e.items.map((x) => evaluate(x, ctx))
     case "var":
       if (e.name === "file") return fileObject(ctx.page, ctx.engine)
-      if (e.name === "note") return Object.fromEntries(Object.keys(ctx.page.fields).map((k) => [k, noteValue(ctx.page, k)]))
+      if (e.name === "note") return Object.fromEntries(Object.keys(ctx.page.fields).map((k) => [k, noteValue(ctx.page, k, ctx.engine)]))
       if (e.name === "formula") return { __formulas: true } as unknown as Value
       // `this` is the note holding the base: the one embedding it, or with the ```base block.
       if (e.name === "this") return ctx.engine.current ? thisObject(ctx.engine.current, ctx.engine) : null
       if (ctx.item && (e.name === "value" || e.name === "index")) return ctx.item[e.name]
-      return noteValue(ctx.page, e.name)
+      return noteValue(ctx.page, e.name, ctx.engine)
     case "member": {
       if (e.obj.k === "var" && e.obj.name === "formula") {
         const src = ctx.formulas[e.name]

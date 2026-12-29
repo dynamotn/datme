@@ -6,6 +6,7 @@ import { site } from "../site.config"
 import { parseCanvas } from "./canvas"
 import { parseDrawing, parseSelection, renderParts, renderScene, type FileView, type Scene } from "./excalidraw"
 import { assetUrl, DOC, preprocess, urlPlaceholder, type DrawnDrawing } from "./obsidian"
+import { withoutLocked } from "./locked"
 import { filterLanguage } from "./vault-languages"
 import type { Links, Report } from "./vault-links"
 import type { Doc } from "./vault-types"
@@ -158,7 +159,10 @@ export function buildDocs(docRefs: Set<string>, { links, drawDrawing, readText, 
         doc.texts[lang] = {}
         for (const node of doc.canvas.nodes) {
           if (node.type === "text" && node.text) {
-            const pre = preprocess(filterLanguage(node.text, lang), {
+            const text = filterLanguage(node.text, lang)
+            const open = withoutLocked(text)
+            if (open !== text) report("warning", rel, "a card holds a locked part; canvases cannot be locked, so it is left out")
+            const pre = preprocess(open, {
               lang,
               dir,
               resolveNote,

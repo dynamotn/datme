@@ -812,7 +812,7 @@ function cacheDeps(note: Note): string[] | undefined {
 
 /** Whether a ```typst block of the note reads files of the vault, which can change without the note. */
 function typstReadsFiles(md: string): boolean {
-  return [...md.matchAll(/^\s*(`{3,}|~{3,})\s*typst\b[^\n]*\n([\s\S]*?)^\s*\1/gim)].some((m) => READS_FILES.test(m[2]))
+  return [...md.matchAll(/^(?:[ \t>]|[-*+][ \t]|\d+[.)][ \t])*(`{3,}|~{3,})\s*typst\b[^\n]*\n([\s\S]*?)^[ \t>]*\1/gim)].some((m) => READS_FILES.test(m[2]))
 }
 
 type Parts = Omit<Rendered, "description"> & { description?: string }
@@ -900,7 +900,7 @@ async function sealParts(html: string, note: Note, user: UserPlugins): Promise<s
       `<form class="locked" data-payload="${payload}" data-iterations="${site.encryption.iterations}">` +
       `<p>🔒 ${escapeAttrKeepGt(s.lockedPart)}</p>` +
       `<label><span class="sr-only">${escapeAttrKeepGt(s.password)}</span>` +
-      `<input type="password" name="password" placeholder="${escapeAttrKeepGt(s.password)}" autocomplete="current-password" required></label>` +
+      `<input type="password" placeholder="${escapeAttrKeepGt(s.password)}" autocomplete="current-password" required></label>` +
       `<button type="submit">${escapeAttrKeepGt(s.unlock)}</button>` +
       `<p class="locked-error" hidden>${escapeAttrKeepGt(s.wrongPassword)}</p></form>` +
       `<div class="locked-content" hidden></div></div>`

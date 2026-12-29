@@ -16,6 +16,7 @@ import { renderNote } from "./markdown"
 import { toXhtml } from "./xhtml"
 import { zip } from "./zip"
 import { absUrl, withBase } from "./base"
+import { publicOriginal } from "./images"
 import { escapeAttr } from "./html"
 
 interface Chapter {
@@ -82,6 +83,8 @@ interface Book {
   chapters: Chapter[]
   /** Vault-relative assets to ship, by the URL the chapters use. */
   assets: Map<string, string>
+  /** The pictures among them, as the site publishes them: without where and when they were taken. */
+  pictures: Map<string, Buffer>
 }
 
 async function collect(dir: string, lang: Lang): Promise<Book> {
@@ -98,7 +101,11 @@ async function collect(dir: string, lang: Lang): Promise<Book> {
     for (const a of note.assets) assets.set(withBase("/assets/" + a.split("/").map(encodeURIComponent).join("/")), a)
   }
   const title = folder.dir ? (folder.folderNote?.title ?? folder.name) : site.title[lang]
-  return { title, lang, chapters, assets }
+  const pictures = new Map<string, Buffer>()
+  for (const rel of assets.values()) {
+    if (MEDIA_TYPES[path.extname(rel).toLowerCase()] && fs.existsSync(path.join(site.vault, rel))) pictures.set(rel, await publicOriginal(rel))
+  }
+  return { title, lang, chapters, assets, pictures }
 }
 
 /**
@@ -165,9 +172,8 @@ export async function exportHtml(dir: string, lang: Lang = site.defaultLang): Pr
         book,
         (to, hash) => `#${hash ? `${anchor(to)}-${hash}` : anchor(to)}`,
         (rel) => {
-          const file = path.join(site.vault, rel)
-          const type = MEDIA_TYPES[path.extname(rel).toLowerCase()]
-          return type && fs.existsSync(file) ? `data:${type};base64,${fs.readFileSync(file).toString("base64")}` : undefined
+          const data = book.pictures.get(rel)
+          return data && `data:${MEDIA_TYPES[path.extname(rel).toLowerCase()]};base64,${data.toString("base64")}`
         },
       )
       return `<section class="chapter" id="${anchor(c)}"><h1 class="chapter-title">${escapeAttr(c.title)}</h1>${toXhtml(tree)}</section>`
@@ -207,7 +213,7 @@ export async function exportEpub(dir: string, lang: Lang = site.defaultLang): Pr
       book,
       (to, hash) => `${to.file}${hash ? `#${hash}` : ""}`,
       (rel) => {
-        if (!MEDIA_TYPES[path.extname(rel).toLowerCase()] || !fs.existsSync(path.join(site.vault, rel))) return undefined
+        if (!book.pictures.has(rel)) return undefined
         const name = `images/${images.size + 1}${path.extname(rel).toLowerCase()}`
         if (!images.has(rel)) images.set(rel, name)
         return images.get(rel)
@@ -259,7 +265,7 @@ export async function exportEpub(dir: string, lang: Lang = site.defaultLang): Pr
     { name: "OEBPS/nav.xhtml", data: nav },
     { name: "OEBPS/style.css", data: stylesheet() },
     ...chapters.map(({ c, xhtml }) => ({ name: `OEBPS/${c.file}`, data: xhtml })),
-    ...[...images].map(([rel, name]) => ({ name: `OEBPS/${name}`, data: fs.readFileSync(path.join(site.vault, rel)) })),
+    ...[...images].map(([rel, name]) => ({ name: `OEBPS/${name}`, data: book.pictures.get(rel)! })),
   ])
 }
 

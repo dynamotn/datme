@@ -5,6 +5,7 @@ import { renderNote } from "./markdown"
 import { withoutLocked } from "./locked"
 import { withoutComments } from "./obsidian"
 import { absUrl, withBase } from "./base"
+import { withoutPrivateLinks as withoutPrivateText } from "./privacy"
 
 /** Notes offered as plain markdown: public, listed, not the home page. */
 export function plainNotes(lang: Lang): Note[] {
@@ -41,22 +42,8 @@ export function publicMarkdown(md: string, n?: Note): string {
 /** Links and embeds of private notes as the words the page shows for them, following privateLinks. */
 export function withoutPrivateLinks(md: string, n: Note): string {
   const vault = getVault()
-  const words = (target: string, alias: string | undefined) => {
-    let file = target.split("#")[0].trim()
-    try {
-      file = decodeURI(file)
-    } catch {
-      // keep the raw target
-    }
-    return file ? vault.privateLink(file, n.source.dir, alias, n.lang) : undefined
-  }
-  return md
-    .replace(/!?\[\[([^[\]\n]+?)\]\]/g, (link, inner: string) => {
-      const raw = inner.replace(/\\\|/g, "|")
-      const pipe = raw.indexOf("|")
-      return (pipe >= 0 ? words(raw.slice(0, pipe), raw.slice(pipe + 1).trim()) : words(raw, undefined)) ?? link
-    })
-    .replace(/\[([^\]\n]*)\]\(([^)\s]+?\.md)(#[^)\s]*)?\)/gi, (link, text: string, target: string) => words(target, text) ?? link)
+  const words = (target: string, alias: string | undefined) => vault.privateLink(target, n.source.dir, alias, n.lang)
+  return withoutPrivateText(md, words)
 }
 
 /** Chat assistants that take a first message in their URL. */

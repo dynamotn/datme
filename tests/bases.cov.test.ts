@@ -37,6 +37,16 @@ describe("expression syntax", () => {
     expect(ev("2.5 * 2")).toBe(5)
   })
 
+  test("a property holding a link is that link, compared with [[Note]] or shown", () => {
+    const fan = page("Notes/Fan", { fields: { of: "[[Emma]]", many: ["[[Emma]]", "x"], gone: "[[Nobody]]" } })
+    expect(ev("of", fan)).toMatchObject({ kind: "link", key: "Books/Emma" })
+    expect(ev('of == "[[Emma]]"', fan)).toBe(true)
+    expect(ev('of != "[[Emma]]"', fan)).toBe(false)
+    expect(ev('many.contains("[[Emma]]")', fan)).toBe(true)
+    expect(ev('many.contains("[[Dune]]")', fan)).toBe(false)
+    expect(ev('gone == "[[Nobody]]"', fan)).toBe(true)
+  })
+
   test("syntax errors are BaseErrors with a reason", () => {
     expect(() => parseExpr("'open")).toThrow("unterminated string")
     expect(() => parseExpr("a @ b")).toThrow('unexpected "@"')

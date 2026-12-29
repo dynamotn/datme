@@ -47,8 +47,8 @@ const git = (args: string[]) =>
  * Given the note, links to notes that are private today show as the page shows them.
  */
 export function publicText(raw: string, lang: Lang, until = new Date(), note?: Note): string | undefined {
-  const { fm, body } = parseFrontmatter(raw)
-  if (!isPublished(fm, site.publish, until) || (fm.password != null && fm.password !== "")) return undefined
+  const { fm, body, error } = parseFrontmatter(raw)
+  if (error || !isPublished(fm, site.publish, until) || (fm.password != null && fm.password !== "")) return undefined
   // Each version falls back the way the note does today.
   const shown = contentLanguage(body, lang, fallbackOf(fm, sourceLangOf(fm)))
   return publicMarkdown(filterLanguage(body, shown), note)

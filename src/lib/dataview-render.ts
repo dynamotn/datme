@@ -1,4 +1,4 @@
-import type { Lang } from "../site.config"
+import { site, type Lang } from "../site.config"
 import { getVault, vaultMemo, type Note } from "./vault"
 import { formatDate, t } from "./i18n"
 import { escapeAttr } from "./html"
@@ -19,6 +19,8 @@ import {
 } from "./dataview"
 import { filterLanguage } from "./vault"
 import { withoutLocked } from "./locked"
+import { withoutComments } from "./obsidian"
+import { withoutPrivateLinks } from "./privacy"
 import { renderGraph } from "./contribution-graph"
 import { parseTasksQuery, runTasksQuery, groupOf, TasksQueryError, type TaskItem } from "./tasks-query"
 import { parseSearch, search, highlight, SearchQueryError, type Searchable } from "./search-query"
@@ -51,7 +53,7 @@ export function engineFor(lang: Lang): Engine {
       created: n.created,
       updated: n.updated,
       // Frontmatter wins over a field of the same name written in the text.
-      fields: { ...inlineFields(withoutLocked(filterLanguage(n.source.raw, n.contentLang))), ...n.source.fm },
+      fields: publicFields({ ...inlineFields(withoutComments(withoutLocked(filterLanguage(n.source.raw, n.contentLang)))), ...n.source.fm }, n),
       outlinks: [...new Set(n.links.map((l) => l.key))],
       inlinks: (back.get(n.key) ?? []).filter((b) => !b.note.protected && !b.note.unlisted).map((b) => b.note.key),
       tasks: extractTasks(n.md),
@@ -68,6 +70,22 @@ export function engineFor(lang: Lang): Engine {
     everyPage.set(engine, byKey)
     return engine
   })
+}
+
+/**
+ * The fields queries read, with links to private notes as `privateLinks` shows them: every table, list, pill
+ * and map writes values its own way, so a name to be kept off the site never reaches them.
+ */
+function publicFields<T>(value: T, note: Note): T {
+  if (site.privateLinks === "text") return value
+  const words = (target: string, alias: string | undefined) => getVault().privateLink(target, note.source.dir, alias, note.lang)
+  const open = (v: unknown): unknown => {
+    if (typeof v === "string") return withoutPrivateLinks(v, words)
+    if (Array.isArray(v)) return v.map(open).filter((x, i) => x !== "" || v[i] === "")
+    if (v && typeof v === "object" && !(v instanceof Date)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [open(k), open(x)]))
+    return v
+  }
+  return open(value) as T
 }
 
 /** The page of the note a query runs in, `this`, which may be unlisted. */

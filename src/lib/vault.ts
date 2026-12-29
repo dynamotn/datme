@@ -8,7 +8,7 @@ import { site, type Lang } from "../site.config"
 import { pickOption, CHROMES } from "./look"
 import { langPrefix, t } from "./i18n"
 import { sluggify, slugTag, slugToUrl, urlToSlug } from "./slug"
-import { preprocess, DOC, assetUrl } from "./obsidian"
+import { aroundComments, preprocess, DOC, assetUrl } from "./obsidian"
 import { flashcards, isDeck } from "./flashcards"
 import { isKanban, kanban } from "./kanban"
 import { resolvePassword, splitLocked } from "./locked"
@@ -73,7 +73,9 @@ export function parseFrontmatter(src: string): { fm: Record<string, unknown>; bo
   let error: string | undefined
   try {
     const parsed = parseYaml(m[1], { json: true })
-    if (parsed && typeof parsed === "object") fm = parsed as Record<string, unknown>
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) fm = parsed as Record<string, unknown>
+    // "publish:false", without its space, is a text and no property.
+    else if (parsed != null) error = "it holds no `name: value` properties"
   } catch (e) {
     // malformed frontmatter: treat the note as having none
     error = (e as Error).message.split("\n")[0]
@@ -87,25 +89,44 @@ function toDate(v: unknown): Date | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d
 }
 
-/** Whether a note's frontmatter allows publishing it under the given mode. */
+function scheduleOf(fm: Record<string, unknown>): Date | "unclear" | undefined {
+  const at = fm.publish_date || fm.publishDate
+  return at == null || at === "" ? undefined : (toDate(at) ?? "unclear")
+}
+
 /** The date a note is scheduled to appear, from `publish_date` (or `publishDate`). */
 export function scheduledFor(fm: Record<string, unknown>): Date | undefined {
-  return toDate(fm.publish_date ?? fm.publishDate)
+  const at = scheduleOf(fm)
+  return at === "unclear" ? undefined : at
 }
 
-const flag = (v: unknown) => (v === true || v === "true" ? true : v === false || v === "false" ? false : undefined)
+/** What a yes-or-no property says: undefined when it is absent or empty, "unclear" when it says neither. */
+function flag(v: unknown): boolean | "unclear" | undefined {
+  if (v == null || v === "") return undefined
+  const word = String(v).trim().toLowerCase()
+  return /^(true|yes|y|on|1)$/.test(word) ? true : /^(false|no|n|off|0)$/.test(word) ? false : "unclear"
+}
 
-/** A draft, or a note scheduled for later: what `--drafts` builds on top of the rest. */
+/** The property that keeps a note off the site because datme cannot read its value, for a message. */
+export function unreadable(fm: Record<string, unknown>): string | undefined {
+  if (scheduleOf(fm) === "unclear") return fm.publish_date ? "publish_date" : "publishDate"
+  return ["draft", "publish"].find((key) => flag(fm[key]) === "unclear")
+}
+
+/**
+ * A draft, or a note scheduled for later: what `--drafts` builds on top of the rest.
+ * A value datme cannot read counts as one: a typo must not publish the note.
+ */
 export function isDraft(fm: Record<string, unknown>, now = new Date()): boolean {
-  const at = scheduledFor(fm)
-  return flag(fm.draft) === true || (at != null && at > now)
+  const at = scheduleOf(fm)
+  return (flag(fm.draft) ?? false) !== false || at === "unclear" || (at != null && at > now)
 }
 
+/** Whether a note's frontmatter allows publishing it under the given mode. */
 export function isPublished(fm: Record<string, unknown>, mode: "explicit" | "all", now = new Date(), drafts = false): boolean {
   // A scheduled note waits for its day; the next build after it publishes the note.
   if (!drafts && isDraft(fm, now)) return false
-  const publish = flag(fm.publish)
-  return mode === "explicit" ? publish === true : publish !== false
+  return mode === "explicit" ? fm.publish === true || fm.publish === "true" : (flag(fm.publish) ?? true) === true
 }
 
 /** Language a note is written in: its `lang` frontmatter when the site has it, else the site's default. */
@@ -329,11 +350,24 @@ export function buildVault(version: number, cache: IndexCache = newIndexCache())
     files.set(rel, parsed)
     const { fm, spec, body, error } = parsed
     // Without its frontmatter a note cannot say `publish: true`, so it silently disappears.
-    if (error) report("warning", rel, `frontmatter is not valid YAML, so it is ignored: ${error}`, yamlErrorPlace(fs.readFileSync(abs, "utf8")))
+    if (error) {
+      report("warning", rel, `frontmatter is not valid YAML, so the note is not published: ${error}`, yamlErrorPlace(fs.readFileSync(abs, "utf8")))
+      continue
+    }
     if (!isPublished(fm, site.publish, new Date(), site.drafts)) {
       const at = scheduledFor(fm)
       if (at && at > new Date() && isPublished({ ...fm, publish_date: undefined, publishDate: undefined }, site.publish)) {
         report("info", rel, `scheduled: published from ${at.toISOString().slice(0, 10)}`)
+      }
+      const unclear = unreadable(fm)
+      if (unclear) {
+        const wanted = unclear.startsWith("publish_") || unclear === "publishDate" ? "a date such as 2027-12-31" : "true or false"
+        report(
+          "warning",
+          rel,
+          `${unclear}: ${String(fm[unclear])} is not ${wanted}, so the note is not published`,
+          propertyPlace(fs.readFileSync(abs, "utf8"), [unclear]),
+        )
       }
       continue
     }
@@ -574,9 +608,12 @@ export function buildVault(version: number, cache: IndexCache = newIndexCache())
       if (layout === "poem") body = keepIndent(body)
       if (layout === "compare") body = markProsCons(body)
       if (body.includes("@")) {
-        const cited = cite(body, bib, t(lang).references)
-        body = cited.md
-        for (const key of cited.missing) did("citation", relFile, key)
+        // Not in comments: a source named only there would be listed on the page.
+        body = aroundComments(body, (text) => {
+          const cited = cite(text, bib, t(lang).references)
+          for (const key of cited.missing) did("citation", relFile, key)
+          return cited.md
+        })
       }
       // How every piece of the note's markdown is made ready: its text, its locked parts, a poem's translation.
       const prepare = {
@@ -616,7 +653,8 @@ export function buildVault(version: number, cache: IndexCache = newIndexCache())
       const directives = slides
         ? slideDirectives(s.fm, (target) => {
             const asset = unitAsset(target, s.dir)
-            if (asset) did("asset", asset)
+            // As with its other files, a protected deck's background is not published.
+            if (asset && !s.password) did("asset", asset)
             return asset && assetUrl(asset)
           })
         : undefined

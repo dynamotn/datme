@@ -10,6 +10,8 @@
  * page gets it encrypted with its password, to be unlocked in the browser.
  */
 
+import { fencedLines } from "./comments"
+
 export interface LockedPart {
   password: string
   /** The part's markdown, as written. */
@@ -21,11 +23,12 @@ const MARK = /^\s*<!--lock:(.*)-->\s*$/
 /**
  * The code fence still open after `line`: a line starting with ``` or ~~~ opens one,
  * and only the same marker, at least as long and alone on its line, closes it.
+ * The words after ``` hold no backtick: "```npm test``` runs" is inline code.
  */
 export function fenceAfter(open: string | null, line: string): string | null {
   const m = line.match(/^\s*(`{3,}|~{3,})(.*)$/)
   if (!m) return open
-  if (open === null) return m[1]
+  if (open === null) return m[1][0] === "`" && m[2].includes("`") ? null : m[1]
   return m[1][0] === open[0] && m[1].length >= open.length && !m[2].trim() ? null : open
 }
 
@@ -39,10 +42,10 @@ export const lockedPlaceholder = (i: number) => `<div class="locked-part" data-l
 export function splitLocked(src: string): { md: string; parts: LockedPart[] } {
   const out: string[] = []
   const parts: LockedPart[] = []
-  let fence: string | null = null
+  const fenced = src.includes("<!--lock:") ? fencedLines(src) : new Set<number>()
   let part: LockedPart | undefined
-  for (const line of src.split("\n")) {
-    const m = fence !== null ? null : line.match(MARK)
+  for (const [i, line] of src.split("\n").entries()) {
+    const m = fenced.has(i) ? null : line.match(MARK)
     if (m) {
       if (part) parts.push(part)
       part = undefined
@@ -54,7 +57,6 @@ export function splitLocked(src: string): { md: string; parts: LockedPart[] } {
       }
       continue
     }
-    fence = fenceAfter(fence, line)
     if (part) part.md += (part.md ? "\n" : "") + line
     else out.push(line)
   }

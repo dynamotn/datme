@@ -335,6 +335,7 @@ document.addEventListener("astro:page-load", () => {
   setupLocked(revealed)
   setupCanvas()
   setupStack(() => {
+    setupLocked(revealed)
     setupSpoilers()
     setupCode()
     bindListen()

@@ -58,6 +58,14 @@ describe("dependencies of a rendered note", () => {
     expect(dependencies(as(fence("dataview", "LIST FROM [[Niklas Luhmann]]")))).toContain(`query:${vaultSignature(lang)}`)
   })
 
+  test("a query in a callout, a quote or a list item depends on what it reads too", () => {
+    const query = fence("dataview", 'TASK FROM "06_Reference"')
+    const quoted = `> [!todo] Tasks\n${query.replace(/^/gm, "> ")}`
+    const listed = `- ${query.replace(/\n/g, "\n  ")}`
+    const numbered = `> 1. ${query.replace(/\n/g, "\n>    ")}`
+    for (const md of [quoted, listed, numbered]) expect(dependencies(as(md))).toContain(`vault:${vaultSignature(lang)}`)
+  })
+
   test("other queries and bases depend on every page", () => {
     for (const md of [fence("tasks", "not done"), fence("query", "slip box"), '<span class="base-ph" data-rel="x.base" data-view=""></span>']) {
       expect(dependencies(as(md))).toContain(`vault:${vaultSignature(lang)}`)

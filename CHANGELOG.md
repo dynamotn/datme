@@ -17,15 +17,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The growth and density curves of the stats page start when the garden really began: when its first 5% of notes take up more than a quarter of the time, as a few notes dated years before the rest do, the curves start the month before the garden passes them. The totals still count every note.
 - The pipelines `datme deploy` writes build with Bun 1.4.4 instead of 1.4.2, which can install the wrong copy of a package nested under one it skips. Run `datme deploy` again, or change the version in your pipeline, to move an existing one.
+- A note whose frontmatter is not valid YAML, or whose `publish`, `draft` or `publish_date` holds a value datme cannot read, is no longer published, and `datme check` says which property to correct. `yes`, `no`, `on` and `off` are understood, though `publish: explicit` still asks for `publish: true`.
+- `DATME_CACHE` must name an empty directory or one datme marked as its cache. A cache last written by datme 2.1 or older has no mark: delete it once.
 
 ### Fixed
 
 - `datme check` also judges `theme.accent` on its own pale tint, behind links and chips, and warns when it is too faint there. The example accent of the docs, `#7c3aed`, was; it is now `#5b21b6` on light grounds and `#ddd6fe` on dark ones.
 - A code block that starts with blank lines keeps them all. Installs of datme since 6 November 2026 lost the first one, through a newer version of the package that reads HTML in notes.
+- `round(x, -1)` in a Dataview query, or any number of digits out of range, no longer stops the build.
+- Bases shows a property holding a `[[link]]` as a link, instead of the brackets. A filter comparing it with `"[[Note]]"` still works; one looking for the brackets, such as `rel.startsWith("[[")`, no longer finds them.
 - On a page shorter than its sidebars, the side panels (explorer, table of contents, graph) no longer run down over the footer and overlap it. The footer now sits below the page grid instead of inside it, so the panels stop where the footer begins.
 
 ### Security
 
+- Text meant to stay private could reach the site. Rebuild with `--fresh` after updating, and look at what was public if a note of yours did one of these:
+  - A `%%comment%%` or HTML comment was published when a `$` or a backtick before it paired with one inside or after it, or below a line such as `` ```npm test``` runs ``. Below such a line `<!--lock:…-->` did not lock either.
+  - A locked part in a canvas card was published in clear. It is now left out, with a warning.
+  - With `publish: all`, a YAML mistake anywhere in the frontmatter cancelled its `publish: false` and `password`, and `publish: no` was ignored. In both modes so were `draft: yes` and dates such as `publish_date: 31/12/2027`.
+  - A note made private stayed in the results of a query inside a callout or a list of another note, taken from the cache.
+  - `privateLinks: hide` and `placeholder` missed names in Bases, in the middle of a property, and in markdown links with a title, angle brackets or a separate definition.
+  - `![[folder/picture.png]]` published a picture of the same name from another folder when the one it names was missing.
+  - The background of a password-protected deck was published as a file, and a source cited only in a comment was listed under the note.
+  - `datme export` kept the EXIF of photos, such as where they were taken.
+- The password typed in a protected note opened as a stacked column was put in the address, so in the browser's history and the server's log. The note now opens there.
+- The index of a neighbour garden can no longer add links that run a script or lead to another site, nor stop the build.
+- A folder holding only names datme uses, such as `notes/`, is no longer taken for its cache, whose old files are deleted.
 - Dependencies with known vulnerabilities are updated. The most serious was in Vite, which runs `datme dev`: with the development server open to the network (`--host`), someone on it could run code on the machine. Astro 7.5.4, now the oldest datme accepts, brings the fixed Vite. DOMPurify, es-toolkit, parse5 and others are updated too.
 
 ## [4.1.0] - 2026-11-16

@@ -115,23 +115,18 @@ describe("a DATME_CACHE datme does not own", () => {
 })
 
 describe("claimCache", () => {
-  test("takes an empty directory or one an older datme filled, and refuses any other", () => {
-    const older = path.join(tmp, "older")
-    fs.mkdirSync(path.join(older, "notes"), { recursive: true })
-    fs.writeFileSync(path.join(older, "dead-links.json"), "{}")
-    claimCache(older)
-    expect(fs.existsSync(path.join(older, ".datme-cache"))).toBe(true)
+  test("takes an empty directory or one it marked, and refuses any other, even one named like its own", () => {
     const fresh = path.join(tmp, "fresh-cache")
     claimCache(fresh)
     expect(fs.readdirSync(fresh)).toEqual([".datme-cache"])
-    const other = path.join(tmp, "other")
-    fs.mkdirSync(other)
-    fs.writeFileSync(path.join(other, "notes.txt"), "mine")
-    const audio = path.join(tmp, "audio-cache")
-    fs.mkdirSync(path.join(audio, "tts"), { recursive: true })
-    claimCache(audio)
-    expect(fs.existsSync(path.join(audio, ".datme-cache"))).toBe(true)
-    expect(() => claimCache(other)).toThrow("was not created by datme")
+    fs.mkdirSync(path.join(fresh, "notes"))
+    expect(() => claimCache(fresh)).not.toThrow()
+    // A folder of notes is not a cache: pruning it would delete them.
+    const mine = path.join(tmp, "mine")
+    fs.mkdirSync(path.join(mine, "notes"), { recursive: true })
+    fs.writeFileSync(path.join(mine, "notes", "thesis.md"), "mine")
+    expect(() => claimCache(mine)).toThrow("was not created by datme")
+    expect(fs.readdirSync(mine)).toEqual(["notes"])
   })
 })
 

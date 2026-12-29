@@ -141,13 +141,19 @@ export function linkResolver({ found, sources, home, homeTarget, report, readSou
     return byAlias.get(lower)
   }
 
+  /** The file of a name with the shortest path; for a link that names folders, one in those folders, never a namesake elsewhere. */
+  function nearest(files: string[] | undefined, target: string): string | undefined {
+    const bare = (p: string) => fold(p).replace(/\.md$/, "")
+    const tail = "/" + bare(target.replace(/^(?:\.{1,2}\/)+/, ""))
+    return [...(files ?? [])].sort((a, b) => a.length - b.length).find((f) => ("/" + bare(f)).endsWith(tail))
+  }
+
   function resolveDrawing(target: string, fromDir: string): string | undefined {
     const t = fold(decodeTarget(target.trim()).replace(/^\/+/, ""))
     const relative = fold(path.posix.normalize(path.posix.join(fromDir, t)))
     const hit = drawingByPath.get(relative) ?? drawingByPath.get(t)
     if (hit) return hit
-    const cands = drawingByName.get(path.posix.basename(t).replace(/\.md$/, ""))
-    return cands?.length ? [...cands].sort((a, b) => a.length - b.length)[0] : undefined
+    return nearest(drawingByName.get(path.posix.basename(t).replace(/\.md$/, "")), t)
   }
 
   function resolveAsset(target: string, fromDir: string): string | undefined {
@@ -155,8 +161,7 @@ export function linkResolver({ found, sources, home, homeTarget, report, readSou
     const relative = fold(path.posix.normalize(path.posix.join(fromDir, t)))
     const hit = assetByPath.get(relative) ?? assetByPath.get(fold(t))
     if (hit) return hit
-    const cands = assetByName.get(fold(path.posix.basename(t)))
-    return cands?.length ? [...cands].sort((a, b) => a.length - b.length)[0] : undefined
+    return nearest(assetByName.get(fold(path.posix.basename(t))), t)
   }
 
   /** Whether a link target names a note of the vault that is not published. */

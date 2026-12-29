@@ -115,10 +115,15 @@ page counts, unless you copy the rules to the site at the root.
 
 ## Drafts and scheduled notes
 
-- `draft: true` keeps a note private.
+- `draft: true` (or `yes`) keeps a note private.
 - `publish_date: 2025-01-31` keeps it private until that day; the first build
   after it publishes the note. [Deploying](deploying.md#one-command) shows how to
   get a daily build on each host.
+
+A value datme cannot read, such as `publish_date: 31/12/2027` or
+`publish: nope`, and frontmatter that is not valid YAML keep the note off the
+site too, with `publish: all` as well. `datme check` names the note and the
+property to correct.
 
 `dev`, `build` and `preview` with `--drafts` include both, marked as drafts and
 kept out of search engines. That's handy for preview deploys.
@@ -176,7 +181,8 @@ And this is public again.
   the next pages too, until a reload. See
   [What the browser keeps](#what-the-browser-keeps).
 - Locked parts work inside language blocks. Keep them at the top level of the
-  note, not inside a callout or a list.
+  note, not inside a callout or a list. In a canvas card, which cannot be
+  locked, a locked part is left out.
 
 ## Group passwords, kept out of the vault
 
