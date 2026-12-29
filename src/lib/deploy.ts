@@ -37,7 +37,7 @@ const arg = (s: string) => (/^[\w./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\'
  * Bun for pipelines that install it themselves. Pipelines pin it and datme's own version, so a
  * build runs what `deploy` was run with, not whatever was published since; bump both to upgrade.
  */
-export const BUN_VERSION = "1.4.2"
+export const BUN_VERSION = "1.4.4"
 
 /** transformers.js for related.semantic, pinned like datme: the version the search page loads too. */
 export const TRANSFORMERS_VERSION = "4.3.1"

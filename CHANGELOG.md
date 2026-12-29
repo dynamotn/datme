@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The growth and density curves of the stats page start when the garden really began: when its first 5% of notes take up more than a quarter of the time, as a few notes dated years before the rest do, the curves start the month before the garden passes them. The totals still count every note.
+- The pipelines `datme deploy` writes build with Bun 1.4.4 instead of 1.4.2, which can install the wrong copy of a package nested under one it skips. Run `datme deploy` again, or change the version in your pipeline, to move an existing one.
 
 ### Fixed
 

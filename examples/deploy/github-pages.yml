@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.4.4
       # Pin datme, so a build runs the version you chose; bump it to upgrade.
       - run: bunx @dynamotn/datme@2.2.2 build "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/site"
       - uses: actions/upload-pages-artifact@v3

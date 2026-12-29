@@ -1,6 +1,6 @@
 # Type-check and test datme on every push and merge request, and release v* tags.
 # Images are pinned to releases, so a pipeline runs the tools it was tested with.
-image: oven/bun:1.4.2
+image: oven/bun:1.4.4
 
 variables:
   ASTRO_TELEMETRY_DISABLED: "1"
@@ -65,7 +65,7 @@ package:
       - NODE_VERSION: ["22.18", "24", "25"]
   cache: []
   before_script:
-    - npm install --global --no-audit --no-fund bun@1.4.2
+    - npm install --global --no-audit --no-fund bun@1.4.4
   script:
     - bun install --frozen-lockfile
     - bun tools/pack-check.ts
@@ -89,7 +89,7 @@ bench:
     BENCH_NOTES: "10000"
     BENCH_FLAGS: --install
   before_script:
-    - npm install --global --no-audit --no-fund bun@1.4.2
+    - npm install --global --no-audit --no-fund bun@1.4.4
   script:
     - bun install --frozen-lockfile
     - bun tools/bench.ts --notes "$BENCH_NOTES" $BENCH_FLAGS --json bench.json --compare tools/bench-baseline.json
