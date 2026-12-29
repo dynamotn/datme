@@ -166,7 +166,8 @@ ones it defines itself.
   events. Dates can be `1927`, `1927-12` or `1927-12-08`, and `-0500` for BCE.
 - Notes with `location: [lat, lng]` appear on `/map`.
 - `/stats` shows the garden in numbers: notes, words, links, growth by month,
-  folders and top tags. Its garden health part tells how connected and fresh
+  folders and top tags. When a few notes are dated years before the rest, the
+  curves start where the garden really begins. Its garden health part tells how connected and fresh
   the garden is: links per note and their trend, orphans and dead ends (as
   `datme check` counts them), notes tended in the last 30, 90 and 365 days,
   and the most linked notes. `stats: { hide: [density, structure, freshness,

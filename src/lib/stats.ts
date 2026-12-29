@@ -10,7 +10,7 @@ export interface Stats {
   words: number
   links: number
   tags: number
-  /** Notes created by the end of each month, oldest first: [YYYY-MM, total]. */
+  /** Notes created by the end of each month, oldest first: [YYYY-MM, total]; from curveStart. */
   growth: [string, number][]
   /** Notes per top-level folder (stage), largest first. */
   folders: { label: string; count: number }[]
@@ -71,6 +71,21 @@ export function cumulativeByMonth(dates: Date[]): [string, number][] {
   return out
 }
 
+/** Share of the garden planted before its curves start, and the share of the time they cover from which skipping it is worth it. */
+const EARLY_NOTES = 0.05
+const LONG_LEAD = 0.25
+
+/**
+ * The month the curves start at, as an index into `growth`. A few notes dated years before the rest (an old
+ * post brought in, say) would flatten the garden's real life into a corner: when the first 5% of the notes
+ * take over a quarter of the time, the curve starts the month before the garden passes them.
+ */
+export function curveStart(growth: [string, number][]): number {
+  const total = growth.at(-1)?.[1] ?? 0
+  const start = growth.findIndex(([, n]) => n > total * EARLY_NOTES) - 1
+  return start > growth.length * LONG_LEAD ? start : 0
+}
+
 export async function gardenStats(lang: Lang): Promise<Stats> {
   const vault = getVault()
   const notes = listed(lang).filter((n) => !n.isHome)
@@ -90,10 +105,12 @@ export async function gardenStats(lang: Lang): Promise<Stats> {
     created: n.created,
     links: n.protected ? [] : [...new Set(n.links.map((l) => l.key))].filter((k) => k !== n.key && keys.has(k)),
   }))
+  const planted = cumulativeByMonth(notes.flatMap((n) => (n.created ? [n.created] : [])))
+  const start = curveStart(planted)
   const health: Health = {}
   if (!hide.has("density")) {
     const total = outgoing.reduce((sum, n) => sum + n.links.length, 0)
-    health.density = { now: notes.length ? Math.round((total / notes.length) * 100) / 100 : 0, trend: densityByMonth(outgoing) }
+    health.density = { now: notes.length ? Math.round((total / notes.length) * 100) / 100 : 0, trend: densityByMonth(outgoing).slice(start) }
   }
   if (!hide.has("structure")) {
     const shape = gardenShape(lang)
@@ -125,7 +142,7 @@ export async function gardenStats(lang: Lang): Promise<Stats> {
     words,
     links,
     tags: tags.length,
-    growth: cumulativeByMonth(notes.flatMap((n) => (n.created ? [n.created] : []))),
+    growth: planted.slice(start),
     folders,
     topTags: tags
       .map(([tag, list]) => ({ tag, count: list.length }))

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The growth and density curves of the stats page start when the garden really began: when its first 5% of notes take up more than a quarter of the time, as a few notes dated years before the rest do, the curves start the month before the garden passes them. The totals still count every note.
+
 ### Fixed
 
 - `datme check` also judges `theme.accent` on its own pale tint, behind links and chips, and warns when it is too faint there. The example accent of the docs, `#7c3aed`, was; it is now `#5b21b6` on light grounds and `#ddd6fe` on dark ones.

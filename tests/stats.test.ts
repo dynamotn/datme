@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { cumulativeByMonth, densityByMonth, freshnessCounts, gardenStats, growthPath } from "../src/lib/stats"
+import { cumulativeByMonth, curveStart, densityByMonth, freshnessCounts, gardenStats, growthPath } from "../src/lib/stats"
 
 describe("stats", () => {
   test("growth counts notes by month, empty months included", () => {
@@ -26,6 +26,18 @@ describe("stats", () => {
       if (tz === undefined) delete process.env.TZ
       else process.env.TZ = tz
     }
+  })
+
+  test("a few notes dated years before the rest do not stretch the curve", () => {
+    const d = (s: string) => new Date(s)
+    const recent = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2024, i % 24, 5)))
+    const growth = cumulativeByMonth([d("2012-08-01"), d("2015-03-01"), ...recent])
+    // The third to fifth notes come in January 2024, so the curve starts the month before, at its two old notes.
+    expect(growth[curveStart(growth)]).toEqual(["2023-12", 2])
+    // A garden that grew steadily, a small one and an empty one are shown whole.
+    expect(curveStart(cumulativeByMonth(recent))).toBe(0)
+    expect(curveStart(cumulativeByMonth([d("2012-08-01"), d("2024-01-01")]))).toBe(0)
+    expect(curveStart([])).toBe(0)
   })
 
   test("the curve fills the box, ending at the top", () => {
