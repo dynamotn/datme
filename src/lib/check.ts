@@ -10,7 +10,7 @@ import { parseLocation } from "./places"
 import { MONO_FONT_CSS } from "./fonts"
 import { journal } from "./journal"
 import { routeProblems } from "./routes"
-import { AA_TEXT, contrastOf, onAccent, readableAccent } from "./contrast"
+import { AA_TEXT, ACCENT_TINT, contrastOf, onAccent, readableAccent, tintOf } from "./contrast"
 import { THEME_COLOR } from "./pwa"
 import { baseStyle, lookOf } from "./look"
 import { queryProblem } from "./dataview-render"
@@ -131,8 +131,8 @@ const ratioText = (r: number) => `${(Math.floor(r * 10) / 10).toFixed(1)}:1`
 
 /**
  * Warnings for a `theme.accent` that WCAG AA finds too faint, as link text on the ground of a style in use
- * (light and dark; a theme pack's style on its base's), or under the text set on it; each names a nearby
- * accent that passes. `file` is where the accent is set: datme.yaml, or the theme pack's file.
+ * (light and dark; a theme pack's style on its base's) or on the accent's own pale tint over it, or under the
+ * text set on it; each names a nearby accent that passes. `file` is where the accent is set: datme.yaml, or the theme pack's file.
  */
 export function accentProblems(accent: SiteConfig["theme"]["accent"], styles: readonly StyleName[], file: string): Problem[] {
   if (!accent) return []
@@ -141,20 +141,30 @@ export function accentProblems(accent: SiteConfig["theme"]["accent"], styles: re
     const color = typeof accent === "string" ? accent : accent[scheme]
     const key = typeof accent === "string" ? "theme.accent" : `theme.accent.${scheme}`
     const grounds = [...new Set(styles.map((st) => baseStyle(st)))].map((st) => ({ style: st, ground: THEME_COLOR[st][scheme] }))
-    const failing = grounds.flatMap(({ style, ground }) => {
-      const ratio = contrastOf(color, ground)
-      return ratio !== undefined && ratio < AA_TEXT ? [{ style, ground, ratio }] : []
-    })
-    if (failing.length) {
+    const faintOn = (on: (ground: string) => string | undefined) =>
+      grounds.flatMap(({ style, ground }) => {
+        const shown = on(ground)
+        const ratio = shown && contrastOf(color, shown)
+        return ratio && ratio < AA_TEXT ? [{ style, ground: shown, ratio }] : []
+      })
+    const plain = faintOn((ground) => ground)
+    // The stage chip, links in a note and the current menu entry; a style failing on its plain ground is named once, for that.
+    const tinted = faintOn((ground) => tintOf(color, ground, ACCENT_TINT[scheme])).filter((f) => !plain.some((p) => p.style === f.style))
+    const better = readableAccent(
+      color,
+      grounds.map((g) => g.ground),
+      ACCENT_TINT[scheme],
+    )
+    for (const [failing, where] of [
+      [plain, `on the ${scheme} ground of`],
+      [tinted, `on its own pale tint, behind links and chips, over the ${scheme} ground of`],
+    ] as const) {
+      if (!failing.length) continue
       const on = failing.map((f) => `${f.style} (${ratioText(f.ratio)} on ${f.ground})`).join(", ")
-      const better = readableAccent(
-        color,
-        failing.map((f) => f.ground),
-      )
       problems.push({
         level: "warning",
         file,
-        message: `${key} ${color} is too faint for text on the ${scheme} ground of ${on}: WCAG AA asks for ${AA_TEXT}:1${better ? `; ${better} passes` : ""}`,
+        message: `${key} ${color} is too faint for text ${where} ${on}: WCAG AA asks for ${AA_TEXT}:1${better ? `; ${better} passes` : ""}`,
       })
     }
     // Buttons and badges set white or near-black text on the accent, whichever reads better.

@@ -439,7 +439,7 @@ describe("static build", () => {
 
   test("theme accents and fonts override both looks, and the vault stylesheet loads last", () => {
     const html = read("index.html")
-    expect(html).toContain("--accent:#7c3aed")
+    expect(html).toContain("--accent:#5b21b6")
     expect(html).toContain(':root[data-theme="dark"][data-theme="dark"]{--accent:#c4b5fd')
     expect(html).toContain('--font-ui:"Fraunces", system-ui, sans-serif')
     expect(html).toContain('--font-heading:"Fraunces", Georgia, serif')

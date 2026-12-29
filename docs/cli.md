@@ -145,7 +145,8 @@ them. The 🎨 bar of `datme dev` previews a suggestion before you add it.
 `check` also warns when `theme.accent`, set in `datme.yaml` or by a theme
 pack, is too faint to read: below WCAG AA's 4.5:1 as link text on the light
 or dark ground of any style the site uses (its configured styles and those
-its notes take), or as the ground of the white or near-black text set on it.
+its notes take), on the accent's own pale tint over that ground (behind links and chips), or
+as the ground of the white or near-black text set on it.
 The warning gives each ratio and an accent of the same hue, darker or
 lighter, that passes. A theme pack's style is read on the ground of its base;
 a ground its stylesheets change is not seen.

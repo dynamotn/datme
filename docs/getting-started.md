@@ -53,7 +53,7 @@ site:
   url: https://notes.example.com
 languages: [en-US, vi-VN]
 theme:
-  accent: "#7c3aed"
+  accent: { light: "#5b21b6", dark: "#ddd6fe" }
 ```
 
 Every key is optional. [Configuration](configuration.md) lists them all.

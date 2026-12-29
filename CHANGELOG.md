@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `datme check` also judges `theme.accent` on its own pale tint, behind links and chips, and warns when it is too faint there. The example accent of the docs, `#7c3aed`, was; it is now `#5b21b6` on light grounds and `#ddd6fe` on dark ones.
 - On a page shorter than its sidebars, the side panels (explorer, table of contents, graph) no longer run down over the footer and overlap it. The footer now sits below the page grid instead of inside it, so the panels stop where the footer begins.
 
 ## [4.1.0] - 2026-11-16

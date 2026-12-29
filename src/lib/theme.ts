@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { site, type StyleName } from "../site.config"
-import { onAccent } from "./contrast"
+import { ACCENT_TINT, onAccent } from "./contrast"
 import { withBase } from "./base"
 
 /** The custom stylesheet of the vault, when there is one. */
@@ -40,8 +40,8 @@ export function themeCss(): string {
   if (accent) {
     const l = typeof accent === "string" ? accent : accent.light
     const d = typeof accent === "string" ? accent : accent.dark
-    light.push(`--accent:${l}`, `--accent-2:${l}`, `--accent-soft:color-mix(in srgb, ${l} 12%, transparent)`)
-    dark.push(`--accent:${d}`, `--accent-2:${d}`, `--accent-soft:color-mix(in srgb, ${d} 16%, transparent)`)
+    light.push(`--accent:${l}`, `--accent-2:${l}`, `--accent-soft:color-mix(in srgb, ${l} ${ACCENT_TINT.light}%, transparent)`)
+    dark.push(`--accent:${d}`, `--accent-2:${d}`, `--accent-soft:color-mix(in srgb, ${d} ${ACCENT_TINT.dark}%, transparent)`)
     // Text on the accent (buttons, the notebook hero) follows its lightness; a colour not parsed keeps the look's own.
     const onL = onAccent(l)
     const onD = onAccent(d)

@@ -211,11 +211,6 @@ interface Violation {
 const AXE_EXCLUDE = [
   // color-contrast: slides keep the colours their author and Marp's theme give them; the fixture's deck sets clashing ones on purpose.
   ".marp-deck",
-  // color-contrast: the fixture's accent #7c3aed (the example of docs/configuration.md) reads 4.32:1 on its own 12% tint,
-  // behind the stage chip and the links of the classic look, where AA asks 4.5:1. `datme check` judges an accent on the
-  // plain ground only, so it does not warn; until it does, the accent is the writer's choice and not checked here.
-  '[data-look="classic"][data-theme="light"] .chip.stage',
-  '[data-look="classic"][data-theme="light"] .prose a.internal',
 ]
 
 /** Serious and critical axe violations of the page as shown, colour contrast included. */

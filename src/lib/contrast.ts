@@ -102,6 +102,16 @@ export function contrastOf(a: string, b: string): number | undefined {
   return x && y ? contrastRatio(luminance(x), luminance(y)) : undefined
 }
 
+/** How much of the accent its pale tint holds, over the ground: `--accent-soft` of a configured accent, in percent. */
+export const ACCENT_TINT = { light: 12, dark: 16 }
+
+/** `color` laid over `ground` at `percent` opacity, as CSS mixes the tint; undefined when either cannot be parsed. */
+export function tintOf(color: string, ground: string, percent: number): string | undefined {
+  const x = parseColor(color)
+  const y = parseColor(ground)
+  return x && y ? toHex(x.map((v, i) => y[i] + ((v - y[i]) * percent) / 100) as Rgb) : undefined
+}
+
 /** A colour as #rrggbb. */
 const toHex = (rgb: Rgb) =>
   "#" +
@@ -115,16 +125,16 @@ const toHex = (rgb: Rgb) =>
 
 /**
  * The accent nearest to `accent`, darkened towards black or lightened towards white (whichever moves it away
- * from the grounds), that reaches `min` on each of `grounds`; undefined when it already does or cannot.
+ * from the grounds), that reaches `min` on each of `grounds` and on its own tint of `tint` percent over them;
+ * undefined when it already does or cannot.
  */
-export function readableAccent(accent: string, grounds: readonly string[], min = AA_TEXT): string | undefined {
+export function readableAccent(accent: string, grounds: readonly string[], tint = 0, min = AA_TEXT): string | undefined {
   const rgb = parseColor(accent)
-  const lums = grounds
-    .map(parseColor)
-    .filter((g): g is Rgb => !!g)
-    .map(luminance)
+  const known = grounds.filter((g) => parseColor(g))
+  const lums = known.map((g) => luminance(parseColor(g)!))
   if (!rgb || !lums.length) return undefined
-  const passes = (c: Rgb) => lums.every((l) => contrastRatio(luminance(c), l) >= min)
+  // The tint moves with the accent, so each candidate is judged on its own.
+  const passes = (c: Rgb) => known.every((g) => [g, tintOf(toHex(c), g, tint)!].every((on) => contrastOf(toHex(c), on)! >= min))
   if (passes(rgb)) return undefined
   // Grounds lighter than the accent on average want it darker, darker ones want it lighter.
   const darker = lums.reduce((a, b) => a + b, 0) / lums.length > luminance(rgb)

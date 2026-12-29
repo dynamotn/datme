@@ -20,7 +20,7 @@ import * as hints from "../src/lib/layout-hints"
 import * as dataview from "../src/lib/dataview-render"
 import { getVault } from "../src/lib/vault"
 import type { LinkRef } from "../src/lib/obsidian"
-import { site } from "../src/site.config"
+import { site, STYLES } from "../src/site.config"
 
 describe("hubs in the garden", () => {
   test("a note linking to far more notes than the others is reported as a hub", () => {
@@ -245,17 +245,29 @@ describe("the accent against the grounds of the styles in use", () => {
       level: "warning",
       file: "datme.yaml",
       message:
-        "theme.accent #ffcc00 is too faint for text on the light ground of notebook (1.3:1 on #f5f5f0), lacquer (1.2:1 on #f4ecdb): WCAG AA asks for 4.5:1; #826800 passes",
+        "theme.accent #ffcc00 is too faint for text on the light ground of notebook (1.3:1 on #f5f5f0), lacquer (1.2:1 on #f4ecdb): WCAG AA asks for 4.5:1; #755e00 passes",
     })
     // Gold reads well on black lacquer and the notebook's dark ground.
     expect(dark).toBeUndefined()
   })
+  test("an accent that reads on the plain ground but not on its own pale tint is a warning", () => {
+    const [light, ...more] = accentProblems({ light: "#7c3aed", dark: "#c4b5fd" }, ["classic"], "datme.yaml")
+    expect(more).toEqual([])
+    expect(light).toMatchObject({ level: "warning" })
+    expect(light.message).toMatch(
+      /^theme\.accent\.light #7c3aed is too faint for text on its own pale tint, behind links and chips, over the light ground of classic \(4\.3:1 on #[0-9a-f]{6}\): WCAG AA asks for 4\.5:1; #[0-9a-f]{6} passes$/,
+    )
+    const better = light.message.match(/(#\w+) passes$/)![1]
+    expect(accentProblems({ light: better, dark: "#c4b5fd" }, ["classic"], "datme.yaml")).toEqual([])
+    // The pair the docs give reads on every style.
+    expect(accentProblems({ light: "#5b21b6", dark: "#ddd6fe" }, STYLES, "datme.yaml")).toEqual([])
+  })
   test("one accent per scheme, a pack's style read on its base, and text set on a mid-toned accent", () => {
     const problems = accentProblems({ light: "#777777", dark: "#333" }, ["garden"], ".datme/themes/ink/theme.yaml")
     expect(problems.map((p) => p.message)).toEqual([
-      "theme.accent.light #777777 is too faint for text on the light ground of garden (4.0:1 on #f7f3e8): WCAG AA asks for 4.5:1; #6f6f6f passes",
+      "theme.accent.light #777777 is too faint for text on the light ground of garden (4.0:1 on #f7f3e8): WCAG AA asks for 4.5:1; #646464 passes",
       "theme.accent.light #777777 is too mid-toned for the text set on it (4.4:1 with #fff): WCAG AA asks for 4.5:1; a darker or lighter accent reads better",
-      "theme.accent.dark #333 is too faint for text on the dark ground of garden (1.4:1 on #121a14): WCAG AA asks for 4.5:1; #818181 passes",
+      "theme.accent.dark #333 is too faint for text on the dark ground of garden (1.4:1 on #121a14): WCAG AA asks for 4.5:1; #939393 passes",
     ])
     expect(problems[0].file).toBe(".datme/themes/ink/theme.yaml")
     // A colour the check cannot read is left alone.

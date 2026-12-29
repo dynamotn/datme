@@ -76,7 +76,7 @@ lineBreaks:
   types: [composition]
 theme:
   accent:
-    light: "#7c3aed"
+    light: "#5b21b6"
     dark: "#c4b5fd"
   code: { light: github-light, dark: vitesse-dark }
   comments: { light: light, dark: dark_dimmed }

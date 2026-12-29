@@ -310,7 +310,7 @@ describe("theme", () => {
 
   test("variables for the accent per scheme and for each font", () => {
     const css = themeCss()
-    expect(css).toContain(":root:root, :root[data-look][data-look]{--accent:#7c3aed")
+    expect(css).toContain(":root:root, :root[data-look][data-look]{--accent:#5b21b6")
     expect(css).toContain(':root[data-theme="dark"][data-theme="dark"]{--accent:#c4b5fd')
     expect(css).toContain('--font-heading:"Fraunces", Georgia, serif')
     setSite({ theme: { ...site.theme, accent: "teal", fonts: { body: "Lora", code: "Iosevka" } } })
