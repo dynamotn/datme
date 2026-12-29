@@ -24,6 +24,7 @@ The vault defaults to `$DATME_VAULT`, then the current directory.
 | `datme mcp [vault]` | Serves the published notes to AI assistants over the Model Context Protocol (stdio); see [AI assistants](#ai-assistants) |
 | `datme migrate <from> [vault]` | Lists what switching from `publish` (Obsidian Publish), `digital-garden` or `quartz` changes; `--write` applies it (see [Coming from another publisher](migrating.md)) |
 | `datme related <note> [vault]` | Lists the published notes related to a note (published or not), and the places where its text names one without a link; `--json` for tools such as the Obsidian plugin |
+| `datme schema [vault]` | Prints, as JSON, what a note of the vault can use: styles (the theme pack's too), page layouts, chromes, stages, languages and frontmatter properties with their allowed values. For editors and plugins that complete or check them; `format` grows when its shape changes |
 | `datme url <note> [vault]` | Prints the URL path of a published note, canvas or drawing (`--lang` picks the language); fails for a private one |
 
 ## Flags

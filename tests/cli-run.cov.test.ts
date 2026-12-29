@@ -323,6 +323,12 @@ describe("run, commands that need no build", () => {
     expect((await failure(run({ command: "related", note: "Nope.md", vault: fixture, lang: "xx" }, {}, tmp)))?.message).toContain('Language "xx"')
   }, 60_000)
 
+  test("schema prints what a note can use, as JSON", async () => {
+    expect(parseArgs(["schema", "~/Notes"])).toMatchObject({ command: "schema", vault: "~/Notes" })
+    await run({ command: "schema", vault: fixture }, {}, tmp)
+    expect(JSON.parse(printed())).toMatchObject({ format: 1, version: expect.stringMatching(/^\d+\.\d+/), languages: site.langs })
+  })
+
   test("doctor checks the machine and the vault, and fails on what needs fixing", async () => {
     // Real git; the passwords of the locked notes are not in this environment.
     const first = await failure(run({ command: "doctor", vault: fixture }, {}, tmp))

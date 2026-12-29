@@ -127,6 +127,8 @@ Usage:
   datme url     <note> [vault] [--lang xx]       the URL path of a published note
   datme related <note> [vault] [--json]          notes related to one, and the published
                                                  notes its text names without a link
+  datme schema  [vault]                          the styles, layouts and properties a note can use,
+                                                 as JSON for editors
   datme init    [vault]                          write a starter datme.yaml
   datme doctor  [vault]                          check the machine and the vault before a build
   datme deploy  <host> [vault] [--branch main]   write a CI config publishing on every push
@@ -176,6 +178,7 @@ export type Command =
   | "export"
   | "url"
   | "related"
+  | "schema"
   | "migrate"
   | "mcp"
   | "help"
@@ -262,7 +265,7 @@ export function parseArgs(argv: string[]): Args {
   if (values.help) return { command: "help" }
   if (values.version) return { command: "version" }
   const [command = "help", ...operands] = positionals
-  if (!["dev", "build", "preview", "check", "init", "doctor", "deploy", "export", "url", "related", "migrate", "mcp", "help"].includes(command)) {
+  if (!["dev", "build", "preview", "check", "init", "doctor", "deploy", "export", "url", "related", "schema", "migrate", "mcp", "help"].includes(command)) {
     throw new CliError(`Unknown command "${command}". Run "datme --help".`)
   }
   let target: Target | undefined
@@ -762,6 +765,11 @@ export async function run(args: Args, env: NodeJS.ProcessEnv = process.env, cwd 
     console.log(formatDiagnosis(findings))
     if (findings.some((f) => f.level === "fail")) throw new CliError("doctor found something to fix.")
     return
+  }
+
+  if (args.command === "schema") {
+    const { vaultSchema } = await import("./lib/vault-schema.ts")
+    return void console.log(JSON.stringify(vaultSchema(packageJson().version)))
   }
 
   if (args.command === "mcp") {
