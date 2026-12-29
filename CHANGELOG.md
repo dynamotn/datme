@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A code block that starts with blank lines keeps them all. Installs of datme since 6 November 2026 lost the first one, through a newer version of the package that reads HTML in notes.
 - On a page shorter than its sidebars, the side panels (explorer, table of contents, graph) no longer run down over the footer and overlap it. The footer now sits below the page grid instead of inside it, so the panels stop where the footer begins.
 
+### Security
+
+- Dependencies with known vulnerabilities are updated. The most serious was in Vite, which runs `datme dev`: with the development server open to the network (`--host`), someone on it could run code on the machine. Astro 7.5.4, now the oldest datme accepts, brings the fixed Vite. DOMPurify, es-toolkit, parse5 and others are updated too.
+
 ## [4.1.0] - 2026-11-16
 
 ### Changed
