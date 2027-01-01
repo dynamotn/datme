@@ -35,6 +35,31 @@ describe("deployFiles", () => {
     }
   })
 
+  test("a vault or branch named with characters of YAML, TOML or the shell reaches the build whole", () => {
+    for (const vault of ["Notes: mine", "C #notes", "Nam's notes", '"Quoted" notes', "- list", "back\\slash", "$HOME"]) {
+      for (const target of TARGETS) {
+        for (const file of deployFiles(target, { ...opts, vault, branch: "fix/#12", previews: true })) {
+          const commands = buildCommands(file)
+          expect(commands.length).toBeGreaterThan(0)
+          for (const c of commands) {
+            // The shell itself says which folder the command builds.
+            const args = c.match(/ build (.*?) --out /s)![1]
+            expect(Bun.spawnSync(["sh", "-c", `printf '%s|' ${args}`]).stdout.toString()).toBe(`${vault}|`)
+          }
+        }
+      }
+    }
+    const on = (loadYaml(deployFiles("github", { ...opts, branch: "fix/#12" })[0].content) as { on: { push: { branches: string[] } } }).on
+    expect(on.push.branches).toEqual(["fix/#12"])
+  })
+
+  test("GitLab jobs install git, which the Bun image lacks, before building", () => {
+    for (const tts of [false, true]) {
+      const jobs = loadYaml(deployFiles("gitlab", { ...opts, tts, previews: true })[0].content) as Record<string, { before_script: string[] }>
+      for (const name of ["pages", "pages-preview"]) expect(jobs[name].before_script[0]).toMatch(/apt-get install .* git /)
+    }
+  })
+
   test("GitHub Pages: full history for dates, a build cache, and the Pages deploy", () => {
     const [file] = deployFiles("github", opts)
     expect(file.path).toBe(".github/workflows/datme.yml")
@@ -377,7 +402,7 @@ describe("datme deploy", () => {
     await run({ command: "deploy", target: "github", vault: path.join(repo, "vault") }, {}, tmp)
     const wf = fs.readFileSync(path.join(repo, ".github/workflows/datme.yml"), "utf8")
     expect(wf).toContain(`bunx @dynamotn/datme@${pkg.version} build vault --out _site`)
-    expect(wf).toContain("branches: [garden]")
+    expect(wf).toContain('branches: ["garden"]')
     const again = await run({ command: "deploy", target: "github", vault: path.join(repo, "vault") }, {}, tmp).catch((e) => e)
     expect(again).toBeInstanceOf(CliError)
     expect((again as Error).message).toContain("already exists")

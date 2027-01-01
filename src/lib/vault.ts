@@ -184,8 +184,13 @@ function gitDates(report: (level: Problem["level"], file: string, message: strin
   try {
     // git names files with "/", on Windows too, and resolves symbolic links the vault's own path may go through.
     prefix = run("rev-parse", "--show-prefix").replace(/\/$/, "")
-  } catch {
-    // not a git repository: fall back to the filesystem
+  } catch (e) {
+    // Not a git repository: fall back to the filesystem. A repository without git installed, as in a bare CI image, is a mistake.
+    let dir = path.resolve(site.vault)
+    while (!fs.existsSync(path.join(dir, ".git")) && dir !== path.dirname(dir)) dir = path.dirname(dir)
+    if ((e as NodeJS.ErrnoException).code === "ENOENT" && fs.existsSync(path.join(dir, ".git"))) {
+      report("warning", GIT_FILE, "dates come from file times: the vault is in a git repository, but git is not installed")
+    }
     return dates
   }
   try {

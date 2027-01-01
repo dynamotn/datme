@@ -87,6 +87,17 @@ describe("dates from git", () => {
     expect(gitProblems(vault)).toEqual([])
   })
 
+  test("a repository on a machine without git is a warning, as its dates are wrong", () => {
+    const dir = path.join(repo("nogit"), "garden")
+    const saved = process.env.PATH
+    process.env.PATH = path.join(tmp, "nothing-here")
+    try {
+      expect(gitProblems(useVault(dir))).toEqual(["warning: dates come from file times: the vault is in a git repository, but git is not installed"])
+    } finally {
+      process.env.PATH = saved
+    }
+  })
+
   test("a shallow clone is a warning that says how to fetch the history", () => {
     const origin = repo("origin")
     const clone = path.join(tmp, "clone")

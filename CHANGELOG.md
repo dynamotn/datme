@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `datme check` also judges `theme.accent` on its own pale tint, behind links and chips, and warns when it is too faint there. The example accent of the docs, `#7c3aed`, was; it is now `#5b21b6` on light grounds and `#ddd6fe` on dark ones.
 - A code block that starts with blank lines keeps them all. Installs of datme since 6 November 2026 lost the first one, through a newer version of the package that reads HTML in notes.
+- The GitLab pipeline `datme deploy` writes installs git, which the Bun image lacks: without it every note got the date of the build and no history, with no warning. `datme check` now warns about a repository on a machine without git. Remove `.gitlab-ci.yml` and run `datme deploy gitlab` again to fix an existing one.
+- `datme deploy` writes a valid pipeline for a vault or branch whose name holds characters such as `: `, ` #` or `'`, as in `Notes: mine`.
+- Notes from the cache no longer show old results: a `query` block follows the text it searches, a Dataview query the notes it reads through a link (`author.born`) and the new title of a note it lists, and a contribution graph or a `.base` file using `today()` the day. The day turns at local midnight, as in the queries, and not at midnight UTC.
 - `round(x, -1)` in a Dataview query, or any number of digits out of range, no longer stops the build.
 - Bases shows a property holding a `[[link]]` as a link, instead of the brackets. A filter comparing it with `"[[Note]]"` still works; one looking for the brackets, such as `rel.startsWith("[[")`, no longer finds them.
 - On a page shorter than its sidebars, the side panels (explorer, table of contents, graph) no longer run down over the footer and overlap it. The footer now sits below the page grid instead of inside it, so the panels stop where the footer begins.

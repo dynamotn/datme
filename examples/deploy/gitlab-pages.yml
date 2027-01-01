@@ -6,6 +6,9 @@ pages:
     ASTRO_TELEMETRY_DISABLED: "1"
     # Full history gives notes without created/updated frontmatter their real dates.
     GIT_DEPTH: "0"
+  before_script:
+    # The Bun image has no git, which gives notes their dates.
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git > /dev/null
   script:
     # Pin datme, so a build runs the version you chose; bump it to upgrade.
     - bunx @dynamotn/datme@2.2.2 build "$CI_PROJECT_DIR" --out "$CI_PROJECT_DIR/public"

@@ -1,5 +1,6 @@
 // The attribute lets Node load it too, as the CLI runs on both.
 import pkg from "../../package.json" with { type: "json" }
+import { dump } from "js-yaml"
 
 const { version } = pkg
 
@@ -32,6 +33,9 @@ export interface DeployOpts {
 
 /** Shell-safe argument, quoted only when needed. */
 const arg = (s: string) => (/^[\w./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`)
+
+/** A command as a YAML value, quoted only when YAML would read it as something else ("Notes: mine", "C #notes"). */
+const yaml = (s: string) => dump(s, { lineWidth: -1 }).trim()
 
 /**
  * Bun for pipelines that install it themselves. Pipelines pin it and datme's own version, so a
@@ -134,7 +138,7 @@ name: datme
 
 on:
   push:
-    branches: [${o.branch}]
+    branches: [${JSON.stringify(o.branch)}]
   # Daily, so notes with a publish_date appear on their day and appearance.schedule switches styles.
   schedule:
     - cron: "17 5 * * *"
@@ -163,7 +167,7 @@ ${ttsEnv(o, "      ")}      # Group passwords (<!--lock:@friends-->) come from r
         with:
           bun-version: ${BUN_VERSION}
 ${githubCache(o)}
-${githubTts(o)}      - run: ${build(o, "_site")}
+${githubTts(o)}      - run: ${yaml(build(o, "_site"))}
 ${githubCacheSave(o)}      - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -186,8 +190,12 @@ ${githubCacheSave(o)}      - uses: actions/upload-pages-artifact@v3
   ]
 }
 
-const gitlabTts = `  # Audio: DATME_TTS_VOICE_FILE names the voice clip uploaded under Settings > CI/CD > Secure Files.
-  before_script:
+/** The Bun image has no git: without it every note would get the date of the clone. */
+const GITLAB_GIT = `  before_script:
+    # The Bun image has no git, which gives notes their dates.
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git > /dev/null
+`
+const gitlabTts = `    # Audio: DATME_TTS_VOICE_FILE names the voice clip uploaded under Settings > CI/CD > Secure Files.
     - command -v curl >/dev/null || (apt-get update && apt-get install -y --no-install-recommends curl ca-certificates)
     - ${UV_INSTALL}
     - export PATH="$HOME/.local/bin:$PATH"
@@ -241,9 +249,9 @@ ${o.tts ? '    DATME_TTS: "off" # previews are published without audio\n' : ""} 
   environment:
     name: preview/mr-$CI_MERGE_REQUEST_IID
     url: $CI_PAGES_URL
-  script:
+${GITLAB_GIT}  script:
     # The comment's token stays out of the build.
-    - (unset DATME_PREVIEW_TOKEN; ${previewBuild(o, "public", '"$CI_PAGES_URL"')})
+    - ${yaml(`(unset DATME_PREVIEW_TOKEN; ${previewBuild(o, "public", '"$CI_PAGES_URL"')})`)}
     - |
         if [ -n "$DATME_PREVIEW_TOKEN" ]; then ${GITLAB_COMMENT}; else echo "DATME_PREVIEW_TOKEN is not set, so the preview is not commented on the merge request"; fi
   artifacts:
@@ -268,8 +276,8 @@ ${o.tts ? "    DATME_TTS_VOICE_FILE: voice.wav\n" : ""}${ttsEnv(o, "    ")}  cac
     key: datme
 ${o.tts ? "    when: always # keep the progress of a first run that fails or times out\n" : ""}    paths:
       - .datme-cache
-${o.tts ? `      - ${TTS_DIR}\n${gitlabTts}` : ""}  script:
-${o.tts ? gitlabVoice : ""}    - ${build(o, "public")}
+${o.tts ? `      - ${TTS_DIR}\n` : ""}${GITLAB_GIT}${o.tts ? gitlabTts : ""}  script:
+${o.tts ? gitlabVoice : ""}    - ${yaml(build(o, "public"))}
   artifacts:
     paths:
       - public
@@ -283,6 +291,9 @@ ${o.previews ? gitlabPreview(o) : ""}`,
   ]
 }
 
+/** A build command after installing Bun, as a TOML string: its escapes are those of JSON. */
+const netlifyCommand = (cmd: string) => JSON.stringify(`curl -fsSL https://bun.sh/install | bash -s bun-v${BUN_VERSION} && ${cmd}`)
+
 function netlify(o: DeployOpts): DeployFile[] {
   return [
     {
@@ -294,7 +305,7 @@ function netlify(o: DeployOpts): DeployFile[] {
 ${o.tts ? '  DATME_TTS = "off" # Netlify builds publish without audio\n' : ""}
 [build]
   # Netlify's image has no Bun, so the build installs it first.
-  command = "curl -fsSL https://bun.sh/install | bash -s bun-v${BUN_VERSION} && ${build(o, "dist", "~/.bun/bin/").replace(/"/g, '\\"')}"
+  command = ${netlifyCommand(build(o, "dist", "~/.bun/bin/"))}
   publish = "dist"
 ${
   o.previews
@@ -303,7 +314,7 @@ ${
 # ${PREVIEW_WARNING} Protect them with a password or SSO under
 # Site configuration > Access & security > Visitor access.
 [context.deploy-preview]
-  command = "curl -fsSL https://bun.sh/install | bash -s bun-v${BUN_VERSION} && ${previewBuild(o, "dist", '"$DEPLOY_PRIME_URL"', "~/.bun/bin/").replace(/"/g, '\\"')}"
+  command = ${netlifyCommand(previewBuild(o, "dist", '"$DEPLOY_PRIME_URL"', "~/.bun/bin/"))}
 `
     : ""
 }`,
@@ -323,7 +334,7 @@ name: datme-cloudflare
 
 on:
   push:
-    branches: [${o.branch}]
+    branches: [${JSON.stringify(o.branch)}]
   # Daily, so notes with a publish_date appear on their day and appearance.schedule switches styles.
   schedule:
     - cron: "17 5 * * *"
@@ -349,12 +360,12 @@ ${ttsEnv(o, "      ")}      # Group passwords (<!--lock:@friends-->) come from r
         with:
           bun-version: ${BUN_VERSION}
 ${githubCache(o)}
-${githubTts(o)}      - run: ${build(o, "dist")}
+${githubTts(o)}      - run: ${yaml(build(o, "dist"))}
 ${githubCacheSave(o)}      - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=${o.project} --branch=${o.branch}
+          command: ${yaml(`pages deploy dist --project-name=${o.project} --branch=${arg(o.branch)}`)}
 `,
     },
   ]
@@ -406,7 +417,7 @@ ${o.tts ? '      DATME_TTS: "off" # previews are published without audio\n' : ""
           path: .datme-cache
           key: datme-\${{ github.sha }}
           restore-keys: datme-
-      - run: ${previewBuild(o, "dist", '"$SITE_URL"')}
+      - run: ${yaml(previewBuild(o, "dist", '"$SITE_URL"'))}
       - id: deploy
         uses: cloudflare/wrangler-action@v3
         with:

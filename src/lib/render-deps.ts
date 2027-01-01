@@ -1,8 +1,9 @@
 import crypto from "node:crypto"
 import type { Lang } from "../site.config"
-import { getVault, type Note } from "./vault"
+import { getVault, listed, type Note } from "./vault"
 import { currentPage, engineFor } from "./dataview-render"
 import { parseQuery, scopeOf, type Page } from "./dataview"
+import { dayKey } from "./calendar"
 import { stamp } from "./images"
 
 /**
@@ -10,9 +11,10 @@ import { stamp } from "./images"
  * vault, as strings for the key of its cached rendering: the same strings,
  * the same page. Queries depend on the pages in their scope (a Dataview FROM
  * of tags and folders), or on every published page when the scope is not
- * known; embeds on the embedded notes, followed down. Nothing here is the
- * text of a protected note or a locked part: only hashes of what the
- * Dataview engine itself sees, which leaves both out.
+ * known; a search on the text of every listed note; embeds on the embedded
+ * notes, followed down. Nothing here is the text of a protected note or a
+ * locked part: only hashes of what the queries themselves see, which leaves
+ * both out.
  */
 
 const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex")
@@ -43,11 +45,37 @@ export function vaultSignature(lang: Lang): string {
   })
 }
 
+/** What a link to any note shows, its title and address: a value or a list of links may hold one from outside a query's scope. */
+function namesSignature(lang: Lang): string {
+  return remember(`names:${lang}`, () => sha(JSON.stringify(getVault().notes[lang].map((n) => [n.key, n.title, n.url, n.protected, n.unlisted]))))
+}
+
+/** The text a ```query block searches, which no other query reads. */
+function textSignature(lang: Lang): string {
+  return remember(`text:${lang}`, () =>
+    sha(
+      JSON.stringify(
+        listed(lang)
+          .filter((n) => !n.protected)
+          .map((n) => [n.key, sha(n.md)]),
+      ),
+    ),
+  )
+}
+
+/**
+ * Whether an expression can read another note through a link: one written in it, or a property of a
+ * property (`author.born`). `this.` and `file.` only start a name; anything unsure counts as reading.
+ */
+function followsLinks(src: string): boolean {
+  const own = src.replace(/(?<![.\p{L}\p{N}_-])(?:this\s*\.\s*)?(?:file\s*\.\s*)?(?=\p{L})/giu, "")
+  return src.includes("[[") || /[\p{L}\p{N}_)\]-]\s*(?:\.\s*\p{L}|\[)/u.test(own)
+}
+
 /** The pages a Dataview query can read, when its FROM names only tags and folders; else every page. */
 function querySignature(src: string, lang: Lang): string {
   return remember(`query:${lang}:${sha(src)}`, () => {
-    // A link anywhere can lead the query to a page outside its scope.
-    if (src.includes("[[")) return vaultSignature(lang)
+    if (followsLinks(src)) return vaultSignature(lang)
     let scope: Page[] | undefined
     try {
       scope = scopeOf(parseQuery(src), engineFor(lang))
@@ -57,7 +85,7 @@ function querySignature(src: string, lang: Lang): string {
     }
     if (!scope) return vaultSignature(lang)
     const byKey = getVault().byKey[lang]
-    return sha(JSON.stringify(scope.map((p) => pageSignature(p, byKey.get(p.key))).sort()))
+    return sha(JSON.stringify([namesSignature(lang), ...scope.map((p) => pageSignature(p, byKey.get(p.key))).sort()]))
   })
 }
 
@@ -79,20 +107,16 @@ function embedded(md: string): string[] {
 /** A query reading the clock: the day it ran keys it, and `now` changes too often to cache at all. */
 function clock(src: string): string | undefined | null {
   if (/\bnow\b/i.test(src)) return null
-  return /\b(today|tomorrow|yesterday|sod|eod)\b/i.test(src) ? `day:${new Date().toISOString().slice(0, 10)}` : undefined
+  return /\b(today|tomorrow|yesterday|sod|eod)\b/i.test(src) ? today() : undefined
 }
 
-/**
- * Whether a base the note shows has a feed view, which holds the full text of
- * the notes it lists: any of them changing changes the page, so it is not cached.
- */
-function showsFeed(md: string, fences: RegExpMatchArray[]): boolean {
-  const feed = /\bnotion-feed\b/
-  if (fences.some((m) => m.groups!.kind.toLowerCase() === "base" && feed.test(m.groups!.source))) return true
+/** The local day, which is the one queries count from. */
+const today = () => `day:${dayKey(new Date())}`
+
+/** The source of every .base file the note shows. */
+function shownBases(md: string): string[] {
   const docs = getVault().docs
-  return [...md.matchAll(/class="base-ph" data-rel="([^"]*)"/g)].some((m) =>
-    feed.test(docs.get(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"))?.src ?? ""),
-  )
+  return [...md.matchAll(/class="base-ph" data-rel="([^"]*)"/g)].map((m) => docs.get(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"))?.src ?? "")
 }
 
 /**
@@ -108,8 +132,11 @@ export function dependencies(note: Note, depth = 0, seen = new Set<string>()): s
   const fences = [...md.matchAll(FENCE)]
   const inline = [...md.matchAll(/`=\s([^`]*)`/g)].map((m) => m[1])
   if (fences.length || inline.length || /base-ph/.test(md)) parts.push(`self:${selfSignature(note)}`)
-  if (showsFeed(md, fences)) return undefined
-  for (const src of [...fences.map((m) => m.groups!.source), ...inline]) {
+  const bases = shownBases(md)
+  // A feed view holds the full text of the notes it lists: any of them changing changes the page, so it is not cached.
+  if ([...bases, ...fences.filter((m) => m.groups!.kind.toLowerCase() === "base").map((m) => m.groups!.source)].some((src) => /\bnotion-feed\b/.test(src)))
+    return undefined
+  for (const src of [...fences.map((m) => m.groups!.source), ...inline, ...bases]) {
     const day = clock(src)
     if (day === null) return undefined
     if (day) parts.push(day)
@@ -118,9 +145,12 @@ export function dependencies(note: Note, depth = 0, seen = new Set<string>()): s
     const { quoted, kind, source } = m.groups!
     // In a quote each line of the query still has its `>`, so its scope cannot be told.
     parts.push(kind.toLowerCase() === "dataview" && !quoted.trim() ? `query:${querySignature(source, lang)}` : `vault:${vaultSignature(lang)}`)
+    if (kind.toLowerCase() === "query") parts.push(`text:${textSignature(lang)}`)
+    // Its range ends today unless it is fixed.
+    if (kind.toLowerCase() === "contributiongraph") parts.push(today())
   }
-  // Without a link, an inline query can only read the note itself.
-  if (inline.some((src) => src.includes("[["))) parts.push(`vault:${vaultSignature(lang)}`)
+  // Without following a link, an inline query can only read the note itself, and show the name of another.
+  if (inline.length) parts.push(inline.some(followsLinks) ? `vault:${vaultSignature(lang)}` : `names:${namesSignature(lang)}`)
   if (/base-ph/.test(md)) parts.push(`vault:${vaultSignature(lang)}`)
   const byKey = getVault().byKey[lang]
   for (const key of embedded(md)) {

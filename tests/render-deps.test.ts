@@ -1,6 +1,7 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, setSystemTime, test } from "bun:test"
 import { getVault, type Note } from "../src/lib/vault"
 import { dependencies, vaultSignature } from "../src/lib/render-deps"
+import { dayKey } from "../src/lib/calendar"
 import { formatCacheStats } from "../src/lib/render-cache"
 
 const vault = getVault()
@@ -74,15 +75,82 @@ describe("dependencies of a rendered note", () => {
 
   test("an inline query reads the note itself unless it names another", () => {
     const own = dependencies(as("Score: `= this.rating * 2`"))!
-    expect(own).toHaveLength(1)
-    expect(own[0]).toStartWith("self:")
+    expect(own.map((p) => p.split(":")[0])).toEqual(["self", "names"])
+    expect(dependencies(as("`= this.file.name`"))).toEqual(own)
+    for (const src of ["this.author.born", "author.file.name", 'author["born"]', 'link("X").born']) {
+      expect(dependencies(as(`\`= ${src}\``))).toContain(`vault:${vaultSignature(lang)}`)
+    }
     expect(dependencies(as("`= [[Niklas Luhmann]].file.name`"))).toContain(`vault:${vaultSignature(lang)}`)
   })
 
   test("a query reading the date is keyed by the day; one reading the time is never cached", () => {
-    const day = `day:${new Date().toISOString().slice(0, 10)}`
+    const day = `day:${dayKey(new Date())}`
     expect(dependencies(as(fence("tasks", "due before today")))).toContain(day)
     expect(dependencies(as("`= date(now)`"))).toBeUndefined()
+    expect(dependencies(as(fence("contributionGraph", "title: Work")))).toContain(day)
+  })
+
+  test("the day is the local one, which queries count from", () => {
+    const zone = process.env.TZ
+    setSystemTime(new Date("2026-05-05T20:00:00Z"))
+    try {
+      process.env.TZ = "Asia/Ho_Chi_Minh"
+      expect(dependencies(as(fence("tasks", "due today")))).toContain("day:2026-05-06")
+      process.env.TZ = "America/Los_Angeles"
+      expect(dependencies(as(fence("tasks", "due today")))).toContain("day:2026-05-05")
+    } finally {
+      setSystemTime()
+      process.env.TZ = zone ?? ""
+      if (zone === undefined) delete process.env.TZ
+    }
+  })
+
+  test("a .base file reading the clock is keyed by it, as one written in the note", () => {
+    const shown = as('<span class="base-ph" data-rel="clock.base" data-view=""></span>')
+    const keyed = (src: string) => {
+      vault.docs.set("clock.base", { ...[...vault.docs.values()][0], rel: "clock.base", src })
+      try {
+        return dependencies(shown)
+      } finally {
+        vault.docs.delete("clock.base")
+      }
+    }
+    expect(keyed("filters: due < today()")).toContain(`day:${dayKey(new Date())}`)
+    expect(keyed("filters: due < now()")).toBeUndefined()
+    expect(keyed("views: [{ type: notion-feed }]")).toBeUndefined()
+  })
+
+  /** The keys of a note before and after another note changes, each read as by a build of its own. */
+  let builds = 1e6
+  const afterChange = (md: string, over: Partial<Note>) => {
+    const key = "06_Reference/Niklas Luhmann"
+    const old = note(key)
+    const at = vault.notes[lang].indexOf(old)
+    const before = dependencies(as(md))
+    const version = vault.version
+    vault.version = version + ++builds
+    vault.notes[lang][at] = { ...old, ...over }
+    try {
+      return [before, dependencies(as(md))]
+    } finally {
+      vault.version = version
+      vault.notes[lang][at] = old
+    }
+  }
+
+  test("a search depends on the text of the notes, which other queries do not read", () => {
+    const changed = { md: "Something else entirely." }
+    const [before, after] = afterChange(fence("query", "slip box"), changed)
+    expect(after).not.toEqual(before)
+    const [dv, same] = afterChange(fence("dataview", 'LIST FROM "03_Atomic"'), changed)
+    expect(same).toEqual(dv)
+  })
+
+  test("a query with a narrow FROM follows a link out of it, and shows the new name of a note it links", () => {
+    expect(dependencies(as(fence("dataview", 'TABLE author.born FROM "03_Atomic"')))).toContain(`query:${vaultSignature(lang)}`)
+    expect(dependencies(as(fence("dataview", 'TABLE rating, file.name, this.file.name FROM "03_Atomic"')))).not.toContain(`query:${vaultSignature(lang)}`)
+    const [before, after] = afterChange(fence("dataview", 'TABLE author FROM "03_Atomic"'), { title: "Renamed" })
+    expect(after).not.toEqual(before)
   })
 })
 
